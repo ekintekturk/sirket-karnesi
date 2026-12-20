@@ -71,5 +71,5 @@
 - Compiler: nullable reference types on, warnings as errors.
 - `dotnet format --verify-no-changes`, ESLint, Prettier, `tsc --noEmit` (TypeScript strict).
 - ArchUnitNET: forbidden dependencies (`docs/architecture.md`), `IgnoreQueryFilters()` location.
-- Analyzer/banned-API list: `DateTime.Now`, `DateTime.UtcNow`, culture-sensitive `ToUpper()`/`ToLower()`,
-  `float`/`double` in money types (wired by the walking skeleton).
+- Analyzer/banned-API list: `DateTime.Now`, `DateTime.UtcNow`, culture-sensitive `ToUpper()`/`ToLower()`.
+  `float`/`double` in money types is checked in review until the first money type brings its test (B-14).
