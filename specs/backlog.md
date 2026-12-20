@@ -1,0 +1,27 @@
+# Backlog — deferred findings
+
+Findings triaged as **defer**: real, but fixed later by decision (`workflows/feature-development.md`,
+step 7) — a human's, or `auto` by the Approvals rule (a Low/Info finding still reported after
+fix-2 lands here with `Deferred by: auto`). Nothing lands here without that decision; noise is rejected in the triage record, not parked here.
+
+- A criterion moved out at the ship gate (R-08, `→ moved to B-<n>`) lands here too, by the
+  human's ship decision; the entry names the spec and criterion.
+- One entry per finding, newest last. Delete the entry in the commit of the work that closes it.
+- An entry that grows into new behavior becomes a spec (`specs/active/`), not a fix.
+
+<!-- Format (labels stay English):
+- **B-<n>** — <finding, one line> — Source: spec <NNNN>, review round <n> (<file:line>) — Severity: <…>
+  — Recommendation: <the reviewer's action> — Deferred by: <name, or auto>, <YYYY-MM-DD>, <why>
+  A decision deferred at bootstrap (its REPORT) uses Source: bootstrap <YYYY-MM-DD>.
+-->
+
+- **B-1** — Scorecard components by role: Finance has no Target access, Sales no Expense access, yet both read the Scorecard — Source: bootstrap 2026-12-20 — Severity: High — Recommendation: filter components server-side in `GetScorecard`, cache key includes the role set; decide in the Scorecard spec's ANALYZE (sensitive area 2) — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, needs the Scorecard spec
+- **B-2** — Legal value of the public quote approval (not an e-signature) — Source: bootstrap 2026-12-20 — Severity: Medium — Recommendation: legal opinion + sales decision; until then the page states "order confirmation, not e-signature" (BR-22) — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, legal review
+- **B-3** — KVKK hosting region (cross-border transfer of personal data) — Source: bootstrap 2026-12-20 — Severity: High — Recommendation: legal opinion before the first pilot goes live — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, legal review
+- **B-4** — KVKK retention period of IP/user-agent in approval records and EventLog — Source: bootstrap 2026-12-20 — Severity: Medium — Recommendation: decide a period; on expiry anonymize the fields (rows stay, append-only) — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, legal review
+- **B-5** — Accrual basis as a tenant parameter for service companies (v1 is cash basis) — Source: bootstrap 2026-12-20 — Severity: Low — Recommendation: revisit after pilot (v3 candidate) — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, out of v1 scope
+- **B-6** — Month-close lock (v1: no lock, EventLog only) — Source: bootstrap 2026-12-20 — Severity: Low — Recommendation: decide from pilot feedback — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, needs pilot data
+- **B-7** — More target metrics (new job count, margin, collection rate) — Source: bootstrap 2026-12-20 — Severity: Low — Recommendation: after v1 — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, out of v1 scope
+- **B-8** — Pricing model (per tenant vs per user) — Source: bootstrap 2026-12-20 — Severity: Low — Recommendation: sales decision; no code impact in v1 — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, business decision
+- **B-9** — Gross (VAT-included) display option — Source: bootstrap 2026-12-20 — Severity: Low — Recommendation: after v1; v1 shows VAT-excluded only — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, out of v1 scope
+- **B-10** — Calibrate rate limits, token lifetime and login thresholds with the pilot (starting values in `docs/security.md`) — Source: bootstrap 2026-12-20 — Severity: Medium — Recommendation: review after 2 pilot weeks; the configuration test keeps them within bounds — Deferred by: Ekin Ilgın Tektürk, 2026-12-20, needs pilot data

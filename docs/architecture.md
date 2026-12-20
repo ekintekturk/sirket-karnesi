@@ -1,0 +1,65 @@
+# Architecture
+
+> Agents read this file before planning. Decided at bootstrap (2026-12-20).
+
+## System overview
+
+A **modular monolith** backend in .NET 10 following **Clean Architecture + CQRS**, with a React
+SPA frontend, PostgreSQL 18 and Redis 8. It is **multi-tenant with one database and row-level
+isolation**: every business table carries `tenant_id`, enforced twice — by an EF Core global
+query filter and by PostgreSQL Row-Level Security. The only internet-facing anonymous surface,
+the public quote approval, runs as a **separate host** (`PublicApi`) so its identity boundary is
+guaranteed at compile time. Reason for the style: one small team, one deployable domain, strict
+boundaries that architecture tests can enforce.
+
+## Modules / components and ownership
+
+| Module | Single responsibility | Owns |
+|---|---|---|
+| `src/backend/Domain` | Entities, state machines, chain rules (append-only revisions, RevenueLine state machine, target versioning). | The business rules (`docs/domain.md`). |
+| `src/backend/Application` | Commands/queries, the in-house dispatcher, pipeline behaviors, ports. Feature folders: Quotes, Jobs, Revenue, Expenses, Targets, Scorecard, Import, Identity, Tenancy. | Use cases. |
+| `src/backend/Infrastructure` | EF Core/Npgsql, RLS session setup, Redis, e-mail, Excel reader (ClosedXML), OTel exporters. | Persistence and external I/O. |
+| `src/backend/Api` | Internal HTTP API: JWT auth, RBAC, composition root. | Internal endpoints. |
+| `src/backend/PublicApi` | Separate host: tokenized public quote view/approve only. | Public endpoints, public rate limits. |
+| `src/frontend` | Vite multi-page: `app` (internal SPA) and `public-quote` (approval page). API client generated from OpenAPI. | UI. |
+
+## Communication rules
+
+- **CQRS dispatcher (in-house, no MediatR/Mediator library).** Commands: OpenQuote, AddRevision,
+  ResolveQuote, RecordCollection, UpdateTarget, … Queries: GetScorecard, GetPipeline,
+  GetRevenuePlan, …
+- **Pipeline order on every command/query:** validation → authorization (RBAC) → tenant context →
+  telemetry → (queries only) cache.
+- A feature uses another feature only through that feature's commands/queries, never its
+  internal types or tables.
+- Frontend ↔ backend only over HTTP via the generated client.
+- **Tenant context — two layers, two behaviors:** the database **fails closed silently** (RLS
+  policy on `current_setting('app.tenant_id', true)`; empty/NULL → zero rows; `USING` **and**
+  `WITH CHECK` so foreign-tenant INSERT/UPDATE is refused); the application **fails loudly** (no
+  `ITenantContext` → the dispatcher pipeline and the EF interceptor throw).
+- The tenant id is set with `SET LOCAL` / `set_config('app.tenant_id', …, true)` inside a
+  transaction only; every DB access, reads included, runs in a transaction (EF interceptor).
+- The application connects with a dedicated role: not the table owner, no `BYPASSRLS`; every
+  business table has `FORCE ROW LEVEL SECURITY`. Migrations run under a separate role.
+- `IgnoreQueryFilters()` only in one audited place (system jobs); an architecture test forbids it
+  elsewhere.
+- **Cache (Redis):** scorecard aggregates keyed `tenant + period + role-set`; commands that write
+  collections, expenses or targets invalidate by `tenant + period` prefix/tag (every role-set
+  variant). The pipeline is deliberately uncached (freshness > speed).
+
+## Forbidden dependencies (make them testable)
+
+Asserted by ArchUnitNET tests in `scripts/check`:
+
+1. `Domain` → any other project or any framework package (EF, ASP.NET, …).
+2. `Application` → `Infrastructure`, `Api`, `PublicApi`.
+3. `PublicApi` ↔ `Api` (neither references the other).
+4. `Infrastructure` → `Api`, `PublicApi`.
+5. A feature folder → another feature's internal types (only its commands/queries).
+6. Frontend `public-quote` → `app` modules.
+7. `IgnoreQueryFilters()` outside the one audited system-job location.
+
+## Deliberately out of scope
+
+Microservices; event sourcing; message broker; on-prem deployment; SSR; database-per-tenant;
+everything listed as v1 out of scope in `docs/domain.md`.
