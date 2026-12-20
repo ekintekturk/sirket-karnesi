@@ -1,0 +1,33 @@
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.Pipeline;
+using SirketKarnesi.Application.SystemStatus;
+using SirketKarnesi.Application.Tenancy;
+
+namespace SirketKarnesi.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>Order is the contract: validation, (authorization: spec 0002), tenant, telemetry.</summary>
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IDispatcher, Dispatcher>();
+        services.TryAddScoped<ICallerTenant, NoCallerTenant>();
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(TenantBehavior<,>));
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(TelemetryBehavior<,>));
+        services.AddScoped<IRequestHandler<GetSystemStatusQuery, SystemStatusResult>, GetSystemStatusHandler>();
+        return services;
+    }
+
+    /// <summary>Commands that name their own tenant. Registered by the Cli only, never by a web host.</summary>
+    public static IServiceCollection AddOperatorCommands(this IServiceCollection services)
+    {
+        services.AddScoped<
+            IRequestHandler<CreateOrganizationCommand, CreateOrganizationResult>, CreateOrganizationHandler>();
+        services.AddScoped<IValidator<CreateOrganizationCommand>, CreateOrganizationValidator>();
+        return services;
+    }
+}
