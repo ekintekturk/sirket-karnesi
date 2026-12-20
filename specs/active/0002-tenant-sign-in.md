@@ -61,6 +61,9 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
   https://claude.ai/artifact/D7WwhXCE4iYwvf3urMTLff — version `1797762058-38b3` (2026-12-20). The
   brief has no sign-in screen; this design follows its visual language. The link opens the newest
   version; another version is a spec change (R-08).
+- **Sign-out control:** "Çıkış yap" in the application's header, as drawn in the design of spec 0003
+  (https://claude.ai/artifact/GzKoegp7ENXLtkBjzfh6Y2, version `1797762098-2d32`); the rest of that
+  header comes with 0003.
 - **Accessibility:** labelled fields; errors tied to their field and announced; full keyboard path;
   password managers work; contrast at least 4.5:1; usable at 390 px.
 
