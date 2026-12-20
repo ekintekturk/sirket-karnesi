@@ -140,6 +140,23 @@ public sealed class CreateOrganizationTests(DatabaseFixture database) : IDisposa
     }
 
     [Theory]
+    [InlineData("org")]
+    [InlineData("migrate")]
+    public async Task A_connection_string_without_a_host_names_the_setting(string command)
+    {
+        const string noHost = "Username=u;Password=TopSecret";
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Runtime"] = noHost,
+            ["ConnectionStrings:Migrator"] = noHost,
+        }).Build();
+        var run = await RunAsync(
+            command == "migrate" ? ["migrate"] : File(Guid.CreateVersion7(), Users("x", "Owner")), settings);
+        run.Code.ShouldBe(1);
+        run.Error.ShouldMatch("^Invalid setting 'ConnectionStrings:(Runtime|Migrator)': it names no host\\.$");
+    }
+
+    [Theory]
     [InlineData("""{ "id": "ID", "name": "X", "users": null }""")]
     [InlineData("""{ "id": "ID", "name": "X", "users": [null] }""")]
     [InlineData("""{ "id": "ID", "name": null, "users": [] }""")]

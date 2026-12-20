@@ -46,7 +46,10 @@ public static class DependencyInjection
 
         try
         {
-            return new NpgsqlConnectionStringBuilder(value).ConnectionString;
+            var parsed = new NpgsqlConnectionStringBuilder(value);
+            return string.IsNullOrWhiteSpace(parsed.Host)
+                ? throw new SettingException($"Invalid setting '{setting}': it names no host.")
+                : parsed.ConnectionString;
         }
         catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
         {
