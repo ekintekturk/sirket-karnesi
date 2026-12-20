@@ -48,7 +48,8 @@
   default branch; elsewhere set `ANEW_TARGET_REF` or run `./scripts/ci --base <target>`.
 
 ## CI
-- GitHub Actions (`.github/workflows/check.yml`): `doctor`, `check` (full profile), `gitleaks`.
+- GitHub Actions (`.github/workflows/check.yml`): `doctor`, `check` (full profile), `gitleaks`;
+  plus ANEW's guarded `extension` job, which `scripts/selftest` requires (it skips here — never delete it).
   Concurrency per ref, in-progress runs cancelled except on `main`; timeouts: check 30 min,
   others 10 min. Only `pull_request` (never `pull_request_target`); `permissions: contents: read`.
 - Reference runner for k6 latency thresholds: the GitHub-hosted standard `ubuntu-latest` runner.

@@ -60,6 +60,31 @@ jobs:
       - name: Verification contract (full profile)
         run: ./scripts/ci check
 
+  # ANEW core: scripts/selftest asserts this job exists (CI wiring, spec 0021). This project has no
+  # extensions/vscode/, so every step after the checkout skips; keep it, do not delete it.
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@v4
+      # a project that adopted ANEW (scripts/adopt) has no extensions/: the job passes without it
+      - uses: actions/setup-node@v4
+        if: hashFiles('extensions/vscode/package.json') != ''
+        with:
+          node-version: 24
+      - name: Install (dev dependencies only)
+        if: hashFiles('extensions/vscode/package.json') != ''
+        run: npm ci
+      - name: Typecheck and tests (the integration tests run the real scripts/status and scripts/gate)
+        if: hashFiles('extensions/vscode/package.json') != ''
+        run: npm test
+      - name: Package the .vsix
+        if: hashFiles('extensions/vscode/package.json') != ''
+        run: npm run package
+
   gitleaks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
