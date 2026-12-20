@@ -42,6 +42,17 @@ public sealed class MissingTenantContextTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task A_tenant_without_its_transaction_is_refused_too()
+    {
+        await using var services = database.Services();
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<TenantContext>().Enter(Guid.CreateVersion7());
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await Should.ThrowAsync<MissingTenantContextException>(() => db.Users.ToListAsync()))
+            .Message.ShouldContain("transaction");
+    }
+
+    [Fact]
     public async Task The_application_throws_on_write_and_nothing_is_stored()
     {
         await using var services = database.Services();

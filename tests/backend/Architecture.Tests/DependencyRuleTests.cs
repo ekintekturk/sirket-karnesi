@@ -100,6 +100,27 @@ public sealed class DependencyRuleTests
             .Where(file => File.ReadAllText(file).Contains("IgnoreQueryFilters", StringComparison.Ordinal))
             .ShouldBeEmpty();
 
+    /// <summary>The tenant guard sees EF Core commands only, so direct database access stays in named files.</summary>
+    [Fact]
+    public void The_database_is_reached_directly_in_named_files_only() =>
+        Directory.EnumerateFiles(Repository.Path("src/backend"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(file => File.ReadAllText(file) is var code
+                && (code.Contains("Npgsql.", StringComparison.Ordinal)
+                    || code.Contains("using Npgsql;", StringComparison.Ordinal)
+                    || code.Contains("GetDbConnection", StringComparison.Ordinal)))
+            .Select(file => Path.GetFileName(file)!)
+            .Where(name => !name.EndsWith(".Designer.cs", StringComparison.Ordinal)
+                && name != "AppDbContextModelSnapshot.cs")
+            .Order(StringComparer.Ordinal)
+            .ShouldBe([
+                "CliApp.cs", // names database errors
+                "DatabaseProbe.cs", // SELECT 1, no tenant data
+                "DependencyInjection.cs", // builds the data source for EF Core
+                "OrganizationStore.cs", // recognizes unique violations
+                "Telemetry.cs", // spans
+            ]);
+
     [Fact]
     public void Operator_commands_are_registered_by_the_cli_only() =>
         Directory.EnumerateFiles(Repository.Path("src/backend"), "*.cs", SearchOption.AllDirectories)
