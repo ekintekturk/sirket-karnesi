@@ -37,6 +37,33 @@ public sealed partial class ComposeCredentialTests
         Repository.Read("src/backend/Dockerfile").ShouldNotContain("migrator", Case.Insensitive);
     }
 
+    /// <summary>The account that sees past row-level security exists in the integration tests only.</summary>
+    [Fact]
+    public void No_shipped_configuration_holds_an_account_that_bypasses_isolation()
+    {
+        string[] hosts = ["Api", "PublicApi", "Cli"];
+        var settings = hosts
+            .SelectMany(host => Directory.EnumerateFiles(Repository.Path($"src/backend/{host}"), "*.json"))
+            .Where(file => Path.GetFileName(file) != "packages.lock.json")
+            .ToList();
+        settings.ShouldNotBeEmpty();
+        settings.Where(file => File.ReadAllText(file).Contains("ConnectionStrings", StringComparison.OrdinalIgnoreCase))
+            .ShouldBeEmpty("connection strings come from the environment, never from a file");
+
+        Directory.EnumerateFiles(Repository.Path("src/backend"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => Superuser().IsMatch(File.ReadAllText(file)))
+            .ShouldBeEmpty();
+
+        Services(Repository.Read("compose.yaml"))
+            .Where(service => service.Key != "postgres" && Superuser().IsMatch(Text(service.Value)))
+            .Select(service => service.Key).ShouldBeEmpty();
+
+        var roles = Repository.Read("deploy/postgres/init-roles.sh").Split('\n')
+            .Where(line => line.StartsWith("CREATE ROLE", StringComparison.Ordinal)).ToList();
+        roles.Count.ShouldBe(2);
+        roles.ShouldAllBe(line => line.Contains("NOSUPERUSER") && line.Contains("NOBYPASSRLS"));
+    }
+
     [Theory]
     [InlineData("environment: { ConnectionStrings__Migrator: x }")]
     [InlineData("environment: [APP_MIGRATOR_PASSWORD]")]
@@ -105,6 +132,10 @@ public sealed partial class ComposeCredentialTests
 
     [GeneratedRegex(@"User(?:name| Id)\s*=\s*([^;'""\s]*)", RegexOptions.IgnoreCase)]
     private static partial Regex UserName();
+
+    /// <summary>The server's own superuser: its password, or a connection as that user.</summary>
+    [GeneratedRegex(@"POSTGRES_PASSWORD|User(name| Id)\s*=\s*postgres", RegexOptions.IgnoreCase)]
+    private static partial Regex Superuser();
 
     private sealed class ComposeFile
     {

@@ -92,9 +92,19 @@ public sealed class DatabaseFixture : IAsyncLifetime
     }
 
     /// <summary>Runs work through the application's tenant scope and database context.</summary>
-    internal async Task<T> InTenantAsync<T>(Guid tenantId, Func<AppDbContext, Task<T>> work)
+    internal Task<T> InTenantAsync<T>(Guid tenantId, Func<AppDbContext, Task<T>> work) =>
+        InTenantAsync(RuntimeConnection, tenantId, work);
+
+    /// <summary>
+    /// The same over the server's superuser, whom row-level security does not bind: what is still
+    /// hidden is hidden by the application's filter. Exists in this test project only (plan 0001, A-2).
+    /// </summary>
+    internal Task<T> PastRowLevelSecurityAsync<T>(Guid tenantId, Func<AppDbContext, Task<T>> work) =>
+        InTenantAsync(AdminConnection, tenantId, work);
+
+    private async Task<T> InTenantAsync<T>(string connection, Guid tenantId, Func<AppDbContext, Task<T>> work)
     {
-        await using var services = Services();
+        await using var services = Services(connection);
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var result = await scope.ServiceProvider.GetRequiredService<ITenantScope>().ExecuteAsync(

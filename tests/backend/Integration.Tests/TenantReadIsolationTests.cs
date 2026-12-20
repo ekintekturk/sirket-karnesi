@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using SirketKarnesi.Infrastructure.Persistence;
 using Xunit;
 
 namespace SirketKarnesi.Integration.Tests;
@@ -31,6 +33,31 @@ public sealed class TenantReadIsolationTests(DatabaseFixture database)
             a.Id, db => db.Organizations.IgnoreQueryFilters().Select(o => o.Id).ToListAsync())).ShouldBe([a.Id]);
         (await database.InTenantAsync(
             a.Id, db => db.Users.IgnoreQueryFilters().Select(u => u.Email).ToListAsync())).ShouldBe([a.Email]);
+    }
+
+    [Fact]
+    public async Task The_application_filter_alone_hides_foreign_rows()
+    {
+        var a = await database.CreateTenantAsync("A");
+        var b = await database.CreateTenantAsync("B");
+
+        (await database.PastRowLevelSecurityAsync(
+            a.Id, db => db.Organizations.IgnoreQueryFilters().Select(o => o.Id).ToListAsync()))
+            .ShouldContain(b.Id, "this connection must see every row, or the test proves nothing");
+        (await database.PastRowLevelSecurityAsync(a.Id, db => db.Organizations.Select(o => o.Id).ToListAsync()))
+            .ShouldBe([a.Id]);
+        (await database.PastRowLevelSecurityAsync(a.Id, db => db.Users.Select(u => u.Email).ToListAsync()))
+            .ShouldBe([a.Email]);
+    }
+
+    [Fact]
+    public async Task Every_entity_has_a_tenant_filter()
+    {
+        await using var services = database.Services();
+        await using var scope = services.CreateAsyncScope();
+        var entities = scope.ServiceProvider.GetRequiredService<AppDbContext>().Model.GetEntityTypes().ToList();
+        entities.ShouldNotBeEmpty();
+        entities.Where(e => e.GetDeclaredQueryFilters().Count == 0).Select(e => e.Name).ShouldBeEmpty();
     }
 
     [Fact]
