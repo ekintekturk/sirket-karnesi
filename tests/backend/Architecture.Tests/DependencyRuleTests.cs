@@ -62,7 +62,7 @@ public sealed class DependencyRuleTests
     [Theory]
     [MemberData(nameof(Forbidden))]
     public void A_project_does_not_reference_a_forbidden_project(string from, string to) =>
-        Repository.Read($"src/backend/{from}/{from}.csproj").ShouldNotContain($"/{to}.csproj");
+        Repository.Read($"src/backend/{from}/{from}.csproj").Replace('\\', '/').ShouldNotContain($"/{to}.csproj");
 
     [Fact]
     public void Domain_uses_no_framework_package()
