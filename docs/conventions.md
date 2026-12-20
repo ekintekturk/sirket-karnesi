@@ -65,6 +65,7 @@
 - T11 .NET build servers survive check (MSBuild node reuse, Roslyn/MSBuild server) — `-nodeReuse:false`, `DOTNET_CLI_USE_MSBUILD_SERVER=0`, `-p:UseSharedCompilation=false` — from bootstrap.
 - T12 Windows checkouts lose LF and the executable bit — `.gitattributes` keeps LF; `git add --chmod=+x` for scripts — from bootstrap.
 - T13 Low test-profile rate limits mask production config — a configuration test reads the deployed `production`/`staging` files: rate limits and token lifetime enabled and within bounds (A05) — from bootstrap.
+- T14 `dotnet` CLI text is localised: set `DOTNET_CLI_UI_LANGUAGE=en` before parsing it — from spec 0001.
 
 ## Enforced by tooling
 - Compiler: nullable reference types on, warnings as errors.

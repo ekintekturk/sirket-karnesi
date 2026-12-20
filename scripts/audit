@@ -4,6 +4,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 export DOTNET_CLI_USE_MSBUILD_SERVER=0 DOTNET_CLI_TELEMETRY_OPTOUT=1
+# The text below is read, and dotnet translates it to the display language.
+export DOTNET_CLI_UI_LANGUAGE=en
 
 # The command exits 0 also when it finds something: the text is the verdict.
 report=$(dotnet list SirketKarnesi.slnx package --vulnerable --include-transitive) || {
@@ -24,4 +26,4 @@ case $report in
 esac
 
 cd src/frontend
-corepack pnpm audit --prod
+corepack pnpm audit
