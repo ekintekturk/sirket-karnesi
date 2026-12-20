@@ -21,6 +21,17 @@ public sealed partial class ComposeCredentialTests
         ["cli"] = (["APP_RUNTIME_PASSWORD"], "app_runtime"),
     };
 
+    /// <summary>The only mounts, word for word: any other could carry .env into a container.</summary>
+    private static readonly Dictionary<string, string[]> AllowedVolumes = new()
+    {
+        ["postgres"] =
+        [
+            "postgres:/var/lib/postgresql",
+            "./deploy/postgres/init-roles.sh:/docker-entrypoint-initdb.d/init-roles.sh:ro",
+        ],
+        ["cli"] = ["./deploy/sample:/sample:ro"],
+    };
+
     /// <summary>Keys that could bring in settings this test does not see.</summary>
     private static readonly string[] OpaqueKeys = ["env_file", "extends", "secrets", "configs", "volumes_from"];
 
@@ -77,6 +88,8 @@ public sealed partial class ComposeCredentialTests
     [InlineData("environment: { A: 'Username=postgres;Password=x' }")]
     [InlineData("env_file: .env")]
     [InlineData("volumes: ['./.env:/app/.env']")]
+    [InlineData("volumes: ['./:/repo:ro']")]
+    [InlineData("volumes: [{ type: bind, source: ., target: /repo }]")]
     [InlineData("environment: { P: '${POSTGRES_PASSWORD}' }")]
     [InlineData("<<: *owner")]
     public void A_leak_is_reported(string leak)
@@ -117,6 +130,17 @@ public sealed partial class ComposeCredentialTests
             foreach (var key in service.Keys.Intersect(OpaqueKeys))
             {
                 yield return $"{name}: '{key}' can carry settings this test cannot see";
+            }
+
+            var mounts = service.GetValueOrDefault("volumes") switch
+            {
+                null => [],
+                List<object> list => list.Select(mount => mount as string ?? "a mount in long form"),
+                _ => ["volumes in an unknown form"],
+            };
+            foreach (var mount in mounts.Except(AllowedVolumes.GetValueOrDefault(name, [])))
+            {
+                yield return $"{name}: mounts {mount}";
             }
 
             var text = Text(service);
