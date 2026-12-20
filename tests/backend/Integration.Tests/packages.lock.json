@@ -19,15 +19,6 @@
         "resolved": "5.6.0",
         "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
       },
-      "OpenTelemetry.Exporter.InMemory": {
-        "type": "Direct",
-        "requested": "[1.22.0, )",
-        "resolved": "1.22.0",
-        "contentHash": "yctDKex1dj6YStGwM5Mqwhbndhx4WVn6O+lkEw6edZFxPl0k977V4NPGZpK7rhwRgSk9NQYIUYEuhXu9QYfVng==",
-        "dependencies": {
-          "OpenTelemetry": "1.22.0"
-        }
-      },
       "Shouldly": {
         "type": "Direct",
         "requested": "[4.3.0, )",
