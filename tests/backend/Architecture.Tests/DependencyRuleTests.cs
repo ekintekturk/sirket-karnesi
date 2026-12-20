@@ -11,6 +11,7 @@ using SirketKarnesi.PublicApi;
 using Xunit;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using Assembly = System.Reflection.Assembly;
+using Type = System.Type;
 
 namespace SirketKarnesi.Architecture.Tests;
 
@@ -29,6 +30,8 @@ public sealed class DependencyRuleTests
 
     private static readonly ArchUnitNET.Domain.Architecture Loaded =
         new ArchLoader().LoadAssemblies([.. Projects.Values]).Build();
+
+    private static readonly HashSet<string> PublicContract = FindPublicContract();
 
     public static TheoryData<string, string> Forbidden => new()
     {
@@ -89,9 +92,60 @@ public sealed class DependencyRuleTests
             .Where(type => Feature(type) is not null)
             .SelectMany(type => type.Dependencies)
             .Where(d => Feature(d.Target) is { } target && target != Feature(d.Origin))
-            .Where(d => d.Target.Visibility != Visibility.Public)
+            .Where(d => !PublicContract.Contains(d.Target.FullName))
             .Select(d => $"{d.Origin.FullName} -> {d.Target.FullName}")
             .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_public_contract_is_the_requests_and_what_they_carry_not_every_public_type()
+    {
+        PublicContract.ShouldContain("SirketKarnesi.Application.Tenancy.CreateOrganizationCommand");
+        PublicContract.ShouldContain("SirketKarnesi.Application.Tenancy.NewUser");
+        PublicContract.ShouldContain("SirketKarnesi.Application.Tenancy.CreateOrganizationResult");
+        PublicContract.ShouldNotContain("SirketKarnesi.Application.Tenancy.IOrganizationStore");
+        PublicContract.ShouldNotContain("SirketKarnesi.Application.Tenancy.AddOutcome");
+        PublicContract.ShouldNotContain("SirketKarnesi.Application.SystemStatus.IDatabaseProbe");
+    }
+
+    /// <summary>Public commands and queries, their results, and the types of the properties of both.</summary>
+    private static HashSet<string> FindPublicContract()
+    {
+        var application = Projects["Application"];
+        var found = new HashSet<string>();
+        var open = new Stack<Type>();
+        foreach (var type in application.GetTypes().Where(t => t.IsPublic))
+        {
+            foreach (var request in type.GetInterfaces().Where(i =>
+                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>)))
+            {
+                open.Push(type);
+                open.Push(request.GetGenericArguments()[0]);
+            }
+        }
+
+        while (open.TryPop(out var type))
+        {
+            foreach (var argument in type.GetGenericArguments())
+            {
+                open.Push(argument);
+            }
+
+            if (type.GetElementType() is { } element)
+            {
+                open.Push(element);
+            }
+
+            if (type.Assembly == application && found.Add(type.FullName!))
+            {
+                foreach (var property in type.GetProperties())
+                {
+                    open.Push(property.PropertyType);
+                }
+            }
+        }
+
+        return found;
     }
 
     [Fact]
