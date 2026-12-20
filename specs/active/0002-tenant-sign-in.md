@@ -3,7 +3,7 @@
 - Status: Draft
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
-- Self-critique: pending (after 0001 ships)
+- Self-critique: done
 
 ## Intent
 A person working at a customer organization signs in with e-mail and password and from then on
@@ -13,22 +13,50 @@ is slowed down without letting an attacker lock others out, and a session ends w
 Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password reset, SSO.
 
 ## Requirements
-- **R1** A user signs in with e-mail and password and can sign out.
+- **R1** A user signs in with e-mail (letter case ignored) and password, and can sign out on this
+  device.
 - **R2** The tenant comes only from the verified session token. Tenant or organization information
   in a header, query or body is ignored.
-- **R3** A session renews itself for at most 14 days; access expires after 15 minutes without
-  renewal. A renewal credential works once; its reuse ends the whole session family.
-- **R4** Repeated failures are slowed down per account and blocked per account + address pair, with
-  a general limit per address. An account is never locked for everyone.
-- **R5** A failed sign-in never reveals whether the e-mail exists.
-- **R6** The operator command sets initial passwords, read from user-secrets or environment
-  variables, never from the repository or the command line.
+- **R3** A session renews itself for at most 14 days from sign-in; access expires after 15 minutes
+  without renewal. A renewal credential works once; its reuse ends the whole session family.
+  Several tabs of one browser renew in turn and do not end the session.
+- **R4** Guessing is slowed down without locking an account for everyone:
+
+  | Scope | Limit | Refused for |
+  |---|---|---|
+  | Account + address | 5 failures | 15 minutes |
+  | Account, all addresses | from the 6th failure | 1, 2, 4, then at most 8 seconds after each failure |
+  | Address, all accounts | 30 attempts per minute, 100 failures per hour | until the window has passed |
+
+  - A refusal is immediate and says how long to wait; the service never holds a request open. The
+    password is not checked, and a refused attempt is neither counted nor does it extend the wait.
+  - The account's own count returns to zero after a successful sign-in or 15 minutes without a
+    failure.
+  - An address from which the account signed in successfully in the last 30 days is exempt from the
+    account-wide wait, not from the other two limits. Otherwise someone who keeps failing from many
+    addresses could keep the real user out.
+- **R5** Nothing in a sign-in answer, its timing or its limits reveals whether the e-mail exists. A
+  user without a password is treated like an unknown e-mail.
+- **R6** An operator command sets the initial password of the users who have none; it never changes
+  an existing password. It asks for the password without showing it, or reads it from an
+  environment variable; never from an argument or the organization file. 12 to 128 characters, no
+  rules about character kinds.
+- **R7** Finding a user before the tenant is known is the only exception to the isolation of 0001:
+  by exact e-mail, at most one user, returning only the user id, the organization id and the
+  password hash, and usable by sign-in only.
+- **R8** Failed sign-ins, refusals by a limit, reuse of a renewal credential, sign-ins and sign-outs
+  are recorded as security events in the application log: kind of event, user and organization id if
+  known, and a keyed digest of the address. Never the e-mail, the address itself, a password or a
+  token.
+- **R9** If the attempt counters are unavailable, sign-in is refused with the service error; open
+  sessions continue.
 
 ## User experience
 - **Flow:** any address without a session → sign-in screen → the application. Sign out → sign-in.
-- **States:** empty form · validation error · submitting (loading) · wrong credentials · too many
-  attempts · session expired · service error · success (the application opens). No permission: none,
-  every role may sign in.
+- **States:** restoring the session (loading, as in 0001) · empty form · validation error ·
+  submitting (loading) · wrong credentials · too many attempts (one text for all limits; the form
+  stays usable) · session expired · service error · success (the application opens). No permission:
+  none, every role may sign in.
 - **Design reference:** Claude artifact "Şirket Karnesi: giriş ekranı (spec 0002)",
   https://claude.ai/artifact/D7WwhXCE4iYwvf3urMTLff — version `1797762058-38b3` (2026-12-20). The
   brief has no sign-in screen; this design follows its visual language. The link opens the newest
@@ -42,29 +70,51 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
 - Policy values: `docs/security.md` "AuthN / AuthZ". Passwords and tokens are never logged.
 - Out of scope: Google/Microsoft sign-in, SSO, sign-up, invitations, password reset or change,
   subdomain tenant resolution.
-- [NEEDS CLARIFICATION: sign-in must find a user by e-mail before any tenant is known, while 0001 makes users unreadable without a tenant; which single, audited exception is allowed?]
-- [NEEDS CLARIFICATION: what are the progressive delay steps per account and the general limit per address?]
-- [NEEDS CLARIFICATION: where are security events (failed sign-ins, reuse, blocks) recorded before EventLog exists?]
+- Accepted cost of R8: the log does not show an attacker's real address. A lasting record comes with
+  EventLog (backlog B-21).
+- Accepted cost of R3: if the answer to a renewal is lost on the way, the user signs in again.
+- Out of scope: a check against common or leaked passwords (backlog B-22).
+- Split: proposed sign-in, renewal and attempt limits as separate specs; kept as one — Ekin Ilgın
+  Tektürk, 2026-12-20, separately shipped parts would leave a sign-in without protection in between.
 
 ## Acceptance criteria
-- [ ] AC-1 — With correct credentials the user enters the application in their own organization.
+- [ ] AC-1 — With correct credentials, the e-mail in any letter case, the user enters the application
+  and the service reports their own organization.
 - [ ] AC-2 — Malformed e-mail or empty password shows the field errors and sends nothing.
-- [ ] AC-3 — While submitting, the form is disabled and the progress is announced.
-- [ ] AC-4 — Unknown e-mail and wrong password give the same message, status and comparable timing.
+- [ ] AC-3 — While submitting, the form is disabled and the progress is announced. On opening or
+  reloading the page with a live session, loading is announced and then the application opens,
+  without the form appearing.
+- [ ] AC-4 — Unknown e-mail, wrong password and a user without a password give the same status,
+  headers and body; the same password computation runs in all three (against a fake hash where there
+  is none), and the medians of 50 attempts each differ by at most 20 %. The limits of AC-7 and AC-8
+  act the same for an unknown e-mail.
 - [ ] AC-5 — A signed-in user of A who sends B's id as tenant or organization in a header, the query
   and the body, each tried separately, still gets only A's data, and nothing is written to B.
 - [ ] AC-6 — A request with no, expired, altered or wrongly signed token is refused.
-- [ ] AC-7 — 5 failures for an account + address pair block that pair for 15 minutes with the "too
-  many attempts" state, even with the right password; the same account still signs in from another
-  address; further failures from anywhere are progressively delayed.
-- [ ] AC-8 — Renewal keeps the user signed in past 15 minutes; a renewal credential used twice ends
-  every session of its family; after 14 days, or on failed renewal, "session expired" is shown.
-- [ ] AC-9 — After sign-out the renewal credential no longer works and protected pages lead to
+- [ ] AC-7 — After 5 failures an account + address pair is refused for 15 minutes with "too many
+  attempts", even with the right password; afterwards the right password works. Meanwhile the
+  account signs in from an address it used successfully in the last 30 days.
+- [ ] AC-8 — Failures from different addresses make the account wait 1, 2, 4, 8, 8 seconds from the
+  6th on; 30 attempts per minute or 100 failures per hour stop an address. Every refusal is a 429
+  with a correct Retry-After, answered at once without checking the password, and neither counts nor
+  extends the wait.
+- [ ] AC-9 — Renewal keeps the user signed in past 15 minutes, also with two tabs renewing at the
+  same time; a renewal credential used twice ends every session of its family; 14 days after
+  sign-in, or on refused renewal, "session expired" is shown.
+- [ ] AC-10 — After sign-out the renewal credential no longer works and protected pages lead to
   sign-in.
-- [ ] AC-10 — With the service unreachable the service error state is shown and the e-mail is kept.
-- [ ] AC-11 — The operator command sets passwords only from user-secrets or environment variables;
-  if one is missing it stops, names the missing setting and writes nothing.
-- [ ] AC-12 — No password or token appears in logs or traces, on success or on failure.
+- [ ] AC-11 — With the service unreachable, or the attempt counters unavailable, the service error
+  state is shown, the e-mail is kept and nobody gets in; a session opened before the counters failed
+  still works and renews.
+- [ ] AC-12 — The operator command sets passwords entered without echo or read from environment
+  variables. It refuses a password as an argument or in the organization file, a length outside
+  12–128, and a missing one when nobody can be asked, naming the setting and never the value; then
+  nothing is written. An existing password stays unchanged.
+- [ ] AC-13 — The exception of R7 returns nothing but its three values for one exact e-mail; a list,
+  a pattern or another column is not available to the application account, and use of it outside
+  sign-in turns the check red.
+- [ ] AC-14 — Each event of R8 is recorded with its fields. No password, token, e-mail or plain
+  address appears in logs or traces, on success or on failure.
 
 ## Definition of Done
 - [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
