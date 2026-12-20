@@ -1,9 +1,9 @@
 # Spec 0001 — Walking skeleton
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0001-plan.md`
-- Self-critique: pending
+- Self-critique: done
 
 ## Intent
 The product owner wants the thinnest slice that runs end to end before any feature is built: a
@@ -56,8 +56,14 @@ scorecard screen (spec 0003), any quote, job, expense or target, and any deploym
 - Out of scope: authentication and passwords of users (0002); scorecard content (0003); sign-up and
   invitations; subdomain tenant resolution; dashboards and alerts; cloud deployment.
 - Split: the original request was split into 0001, 0002 and 0003 — Ekin Ilgın Tektürk, 2026-12-20.
-- [NEEDS CLARIFICATION: 12 criteria exceed the ~8–10 guideline; keep this spec as one?]
-- [NEEDS CLARIFICATION: do the e2e and load (k6) steps stay planned and commented in check.conf until the public quote spec, the first work they can test?]
+- Size: 12 criteria, kept as one — Ekin Ilgın Tektürk, 2026-12-20: the isolation proof and the
+  toolchain depend on each other; a further split would leave half a skeleton.
+- The e2e and load (k6) steps stay planned and commented in `scripts/check.conf` until the public
+  quote spec, the first work they can test.
+- A user's e-mail is unique across all organizations, ignoring letter case. Accepted cost: one
+  person cannot use the same e-mail in two organizations.
+- Users are created without a password; 0002 adds passwords to the operator command. Only the
+  database passwords are read as secrets in this slice.
 
 ## Acceptance criteria
 - [ ] AC-1 — From a clean clone with the documented prerequisites and secrets, the one documented
@@ -85,9 +91,8 @@ scorecard screen (spec 0003), any quote, job, expense or target, and any deploym
   turns the check red.
 - [ ] AC-10 — The operator command creates an organization with its users and roles; run again with
   the same input it creates no duplicate; with an unknown role, or a missing secret, it stops with a
-  message naming the problem (never the secret) and writes nothing.
-  [NEEDS CLARIFICATION: is a user's e-mail unique across all organizations, ignoring letter case?]
-  [NEEDS CLARIFICATION: are users created without a password here, with passwords added to the command in 0002?]
+  message naming the problem (never the secret) and writes nothing. An e-mail already used in any
+  organization, in any letter case, is refused the same way, without naming that organization.
 - [ ] AC-11 — Each forbidden dependency of `docs/architecture.md` that can exist in this slice turns
   the check red when it is introduced, the frontend one included.
 - [ ] AC-12 — Build, format, lint, type, unit, component and integration steps run in
