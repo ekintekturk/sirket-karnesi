@@ -20,7 +20,8 @@
 - PostgreSQL 18, Redis 8 (Docker Compose locally, Testcontainers in tests).
 - Node 24 LTS; pnpm pinned by `package.json` `packageManager`, run through `corepack` (no global
   pnpm). React 19, TypeScript strict, Vite.
-- Exact patch versions are pinned by the walking skeleton.
+- Exact patch versions are pinned in `Directory.Packages.props`, `package.json` and the lock files.
+- TypeScript stays on 5.9 until `typescript-eslint` and `openapi-typescript` support 7.
 
 ## Naming
 - C#: .NET conventions, enforced by `.editorconfig` + `dotnet format`.

@@ -1,0 +1,27 @@
+#!/bin/sh
+# Known vulnerabilities in the packages we use, .NET and npm. Needs the network, so it belongs to
+# the full profile only. No answer from a registry is a failure, not a pass.
+set -eu
+cd "$(dirname "$0")/.."
+export DOTNET_CLI_USE_MSBUILD_SERVER=0 DOTNET_CLI_TELEMETRY_OPTOUT=1
+
+# The command exits 0 also when it finds something: the text is the verdict.
+report=$(dotnet list SirketKarnesi.slnx package --vulnerable --include-transitive) || {
+  printf '%s\n' "$report"
+  echo "audit: the NuGet vulnerability data could not be read" >&2
+  exit 1
+}
+case $report in
+  *"has the following vulnerable packages"*)
+    printf '%s\n' "$report"
+    echo "audit: vulnerable NuGet packages found" >&2
+    exit 1 ;;
+  *"has no vulnerable packages"*) echo "audit: no vulnerable NuGet packages" ;;
+  *)
+    printf '%s\n' "$report"
+    echo "audit: unexpected output from dotnet list package" >&2
+    exit 1 ;;
+esac
+
+cd src/frontend
+corepack pnpm audit --prod
