@@ -20,7 +20,8 @@
 - PostgreSQL 18, Redis 8 (Docker Compose locally, Testcontainers in tests).
 - Node 24 LTS; pnpm pinned by `package.json` `packageManager`, run through `corepack` (no global
   pnpm). React 19, TypeScript strict, Vite.
-- Exact patch versions are pinned by the walking skeleton.
+- Exact patch versions are pinned in `Directory.Packages.props`, `package.json` and the lock files.
+- TypeScript stays on 5.9 until `typescript-eslint` and `openapi-typescript` support 7.
 
 ## Naming
 - C#: .NET conventions, enforced by `.editorconfig` + `dotnet format`.
@@ -64,10 +65,11 @@
 - T11 .NET build servers survive check (MSBuild node reuse, Roslyn/MSBuild server) — `-nodeReuse:false`, `DOTNET_CLI_USE_MSBUILD_SERVER=0`, `-p:UseSharedCompilation=false` — from bootstrap.
 - T12 Windows checkouts lose LF and the executable bit — `.gitattributes` keeps LF; `git add --chmod=+x` for scripts — from bootstrap.
 - T13 Low test-profile rate limits mask production config — a configuration test reads the deployed `production`/`staging` files: rate limits and token lifetime enabled and within bounds (A05) — from bootstrap.
+- T14 `dotnet` CLI text is localised: set `DOTNET_CLI_UI_LANGUAGE=en` before parsing it — from spec 0001.
 
 ## Enforced by tooling
 - Compiler: nullable reference types on, warnings as errors.
 - `dotnet format --verify-no-changes`, ESLint, Prettier, `tsc --noEmit` (TypeScript strict).
 - ArchUnitNET: forbidden dependencies (`docs/architecture.md`), `IgnoreQueryFilters()` location.
-- Analyzer/banned-API list: `DateTime.Now`, `DateTime.UtcNow`, culture-sensitive `ToUpper()`/`ToLower()`,
-  `float`/`double` in money types (wired by the walking skeleton).
+- Analyzer/banned-API list: `DateTime.Now`, `DateTime.UtcNow`, culture-sensitive `ToUpper()`/`ToLower()`.
+  `float`/`double` in money types is checked in review until the first money type brings its test (B-14).

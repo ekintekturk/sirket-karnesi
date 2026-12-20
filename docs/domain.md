@@ -119,6 +119,8 @@ Canonical term = English (code, docs, specs). Turkish = UI and conversation.
 **Money & accounting basis**
 - **BR-23:** Amounts are VAT-excluded management figures in one currency per tenant; v1 works on
   cash basis (actual = collection). Reconciliation with official records is out of scope.
+- **BR-24:** A user's e-mail is unique across all organizations, in any letter case: one person, one
+  organization. A refusal never says which organization uses the address.
 
 ## Key domain invariants
 

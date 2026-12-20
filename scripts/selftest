@@ -1082,7 +1082,11 @@ PP="$TMP/pp"; git clone -q -c core.autocrlf=false "$HB" "$PP" 2>/dev/null
 git -C "$PP" config user.name selftest; git -C "$PP" config user.email selftest@example.invalid
 git -C "$PP" config core.autocrlf false
 cp "$ROOT/docs/ci/pre-push" "$PP/.git/hooks/pre-push"; chmod +x "$PP/.git/hooks/pre-push"
-stub_selftest() { printf '%s\n' '#!/bin/sh' 'echo "selftest-gitdir: ${GIT_DIR-unset}"' > "$1/scripts/selftest"; }
+# … and a check.conf of its own: the project's real one needs the project's toolchain and code
+stub_selftest() {
+  printf '%s\n' '#!/bin/sh' 'echo "selftest-gitdir: ${GIT_DIR-unset}"' > "$1/scripts/selftest"
+  printf '%s\n' 'fixture [fast]: true' > "$1/scripts/check.conf"
+}
 git -C "$PP" checkout -q -b bad main~1; stub_selftest "$PP"
 printf '%s\n' '# Spec 0004' '- Status: Shipped' 'edited' > "$PP/specs/done/0004-old.md"
 git -C "$PP" commit -qm bad specs/done/0004-old.md

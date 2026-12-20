@@ -21,6 +21,7 @@ boundaries that architecture tests can enforce.
 | `src/backend/Infrastructure` | EF Core/Npgsql, RLS session setup, Redis, e-mail, Excel reader (ClosedXML), OTel exporters. | Persistence and external I/O. |
 | `src/backend/Api` | Internal HTTP API: JWT auth, RBAC, composition root. | Internal endpoints. |
 | `src/backend/PublicApi` | Separate host: tokenized public quote view/approve only. | Public endpoints, public rate limits. |
+| `src/backend/Cli` | Operator commands: `migrate`, `org create`. The only code that uses the migration role and the only place where a command names its own tenant. | Operator access. |
 | `src/frontend` | Vite multi-page: `app` (internal SPA) and `public-quote` (approval page). API client generated from OpenAPI. | UI. |
 
 ## Communication rules
@@ -40,7 +41,11 @@ boundaries that architecture tests can enforce.
 - The tenant id is set with `SET LOCAL` / `set_config('app.tenant_id', …, true)` inside a
   transaction only; every DB access, reads included, runs in a transaction (EF interceptor).
 - The application connects with a dedicated role: not the table owner, no `BYPASSRLS`; every
-  business table has `FORCE ROW LEVEL SECURITY`. Migrations run under a separate role.
+  business table has `FORCE ROW LEVEL SECURITY`. Migrations run under a separate role, in a
+  separate one-shot container; its credentials never reach `Api` or `PublicApi`.
+- `organizations` is the tenant itself: it has no `tenant_id` and is isolated by its own `id`.
+- A new table is covered without anyone remembering it: a test reads the database catalog and fails
+  for every table without forced isolation.
 - `IgnoreQueryFilters()` only in one audited place (system jobs); an architecture test forbids it
   elsewhere.
 - **Cache (Redis):** scorecard aggregates keyed `tenant + period + role-set`; commands that write
@@ -52,12 +57,13 @@ boundaries that architecture tests can enforce.
 Asserted by ArchUnitNET tests in `scripts/check`:
 
 1. `Domain` → any other project or any framework package (EF, ASP.NET, …).
-2. `Application` → `Infrastructure`, `Api`, `PublicApi`.
+2. `Application` → `Infrastructure`, `Api`, `PublicApi`, `Cli`.
 3. `PublicApi` ↔ `Api` (neither references the other).
-4. `Infrastructure` → `Api`, `PublicApi`.
+4. `Infrastructure` → `Api`, `PublicApi`, `Cli`.
 5. A feature folder → another feature's internal types (only its commands/queries).
 6. Frontend `public-quote` → `app` modules.
 7. `IgnoreQueryFilters()` outside the one audited system-job location.
+8. `Cli` → `Api`, `PublicApi`.
 
 ## Deliberately out of scope
 

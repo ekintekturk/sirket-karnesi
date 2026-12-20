@@ -1,0 +1,11 @@
+{
+  "id": "019b3b1e-7c00-7a10-8a10-000000000001",
+  "name": "Örnek Mühendislik A.Ş.",
+  "timeZone": "Europe/Istanbul",
+  "users": [
+    { "name": "Ayşe Yılmaz", "email": "ayse@ornek-kurum.test", "role": "Owner" },
+    { "name": "Aslı Demir", "email": "asli@ornek-kurum.test", "role": "Sales" },
+    { "name": "Murat Kaya", "email": "murat@ornek-kurum.test", "role": "Finance" },
+    { "name": "Deniz Kaya", "email": "deniz@ornek-kurum.test", "role": "Viewer" }
+  ]
+}

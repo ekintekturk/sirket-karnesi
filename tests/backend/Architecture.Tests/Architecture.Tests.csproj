@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="TngTech.ArchUnitNET" />
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/backend/Domain/Domain.csproj" />
+    <ProjectReference Include="../../../src/backend/Application/Application.csproj" />
+    <ProjectReference Include="../../../src/backend/Infrastructure/Infrastructure.csproj" />
+    <ProjectReference Include="../../../src/backend/Api/Api.csproj" />
+    <ProjectReference Include="../../../src/backend/PublicApi/PublicApi.csproj" />
+    <ProjectReference Include="../../../src/backend/Cli/Cli.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,4 @@
+dist
+pnpm-lock.yaml
+openapi.json
+src/shared/api/schema.d.ts

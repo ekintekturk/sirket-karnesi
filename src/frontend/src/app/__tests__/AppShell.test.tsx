@@ -1,0 +1,72 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { AppShell } from '../AppShell';
+
+function renderShell() {
+  render(<AppShell>içerik</AppShell>);
+  return within(screen.getByRole('navigation', { name: 'Ana menü' }));
+}
+
+describe('AppShell', () => {
+  it('lists the six menu items in order and marks the rest as coming soon', () => {
+    const items = renderShell().getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Karne',
+      'Teklif HattıYakında',
+      'İşler ve GelirYakında',
+      'GiderlerYakında',
+      'HedeflerYakında',
+      'AyarlarYakında',
+    ]);
+  });
+
+  it('marks only Karne as the current page', () => {
+    const menu = renderShell();
+    expect(menu.getAllByRole('link')).toHaveLength(1);
+    expect(menu.getByRole('link', { name: 'Karne' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('gives neither mouse nor keyboard a way into an upcoming item', async () => {
+    const user = userEvent.setup();
+    const buttons = renderShell().getAllByRole('button');
+    expect(buttons).toHaveLength(5);
+    for (const button of buttons) {
+      expect(button).toBeDisabled();
+    }
+    const reached: (Element | null)[] = [];
+    for (let i = 0; i < 8; i++) {
+      await user.tab();
+      reached.push(document.activeElement);
+    }
+    expect(reached.some((element) => buttons.includes(element as HTMLElement))).toBe(false);
+  });
+
+  it('opens and closes the menu by keyboard and returns focus on Escape', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    const menu = document.getElementById('ana-menu');
+    const toggle = screen.getByRole('button', { name: 'Menüyü aç' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveAttribute('data-open', 'false');
+
+    await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Menüyü kapat' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(menu).toHaveAttribute('data-open', 'true');
+
+    await user.tab();
+    await user.keyboard('{Escape}');
+    expect(menu).toHaveAttribute('data-open', 'false');
+    expect(toggle).toHaveFocus();
+
+    await user.keyboard(' ');
+    expect(menu).toHaveAttribute('data-open', 'true');
+    await user.keyboard(' ');
+    expect(menu).toHaveAttribute('data-open', 'false');
+  });
+});

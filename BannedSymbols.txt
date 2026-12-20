@@ -1,0 +1,6 @@
+P:System.DateTime.Now;Use TimeProvider (docs/conventions.md, Data rules)
+P:System.DateTime.UtcNow;Use TimeProvider.GetUtcNow() (docs/conventions.md, Data rules)
+P:System.DateTimeOffset.Now;Use TimeProvider
+P:System.DateTimeOffset.UtcNow;Use TimeProvider.GetUtcNow()
+M:System.String.ToUpper;Turkish-I: use ToUpperInvariant (Known trap T5)
+M:System.String.ToLower;Turkish-I: use ToLowerInvariant (Known trap T5)
