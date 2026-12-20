@@ -16,6 +16,9 @@ describe('import boundaries', () => {
     "import '../app';",
     "export { AppShell } from '../../src/app/AppShell';",
     "void import('../app/AppShell');",
+    'void import(`../app/AppShell`);',
+    "void import('../a' + 'pp/AppShell');",
+    "import.meta.glob('../app/*.tsx');",
   ])('refuses %j in the public page and in shared code', async (code) => {
     expect(await boundaryErrors('src/public-quote/page.ts', code)).toHaveLength(1);
     expect(await boundaryErrors('src/shared/helper.ts', code)).toHaveLength(1);
