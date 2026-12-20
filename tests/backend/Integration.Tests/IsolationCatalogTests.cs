@@ -10,23 +10,30 @@ public sealed class IsolationCatalogTests(DatabaseFixture database)
     /// <summary>Tables without tenant data. The application account has no rights on them.</summary>
     private const string NoTenantData = "'__EFMigrationsHistory'";
 
+    /// <summary>
+    /// A table passes only with exactly one policy, for every command and every role, whose two
+    /// clauses are our expression and nothing else. Policies are combined with OR, so a second one
+    /// could only open a gap.
+    /// </summary>
     private const string TablesWithoutIsolation =
         $"""
         SELECT c.relname::text
         FROM pg_class c
         JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN LATERAL (SELECT format(
+          '(%s = (NULLIF(current_setting(''app.tenant_id''::text, true), ''''::text))::uuid)',
+          CASE c.relname WHEN 'organizations' THEN 'id' ELSE 'tenant_id' END) AS rule) expected
         WHERE c.relkind IN ('r', 'p', 'm', 'v', 'f')
           AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'
           AND c.relname NOT IN ({NoTenantData})
           AND NOT (
             c.relrowsecurity AND c.relforcerowsecurity
-            AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid)
-            AND NOT EXISTS (
+            AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) = 1
+            AND EXISTS (
               SELECT 1 FROM pg_policy p
-              WHERE p.polrelid = c.oid AND (
-                p.polqual IS NULL OR p.polwithcheck IS NULL
-                OR pg_get_expr(p.polqual, p.polrelid) NOT LIKE '%app.tenant_id%'
-                OR pg_get_expr(p.polwithcheck, p.polrelid) NOT LIKE '%app.tenant_id%')))
+              WHERE p.polrelid = c.oid AND p.polcmd = '*' AND p.polroles = '{{0}}'::oid[]
+                AND pg_get_expr(p.polqual, p.polrelid) = expected.rule
+                AND pg_get_expr(p.polwithcheck, p.polrelid) = expected.rule))
         ORDER BY 1
         """;
 
@@ -46,6 +53,37 @@ public sealed class IsolationCatalogTests(DatabaseFixture database)
         await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
         await connection.RunAsync("CREATE TABLE forgotten (id uuid PRIMARY KEY, tenant_id uuid NOT NULL)");
         (await connection.RowsAsync(TablesWithoutIsolation)).ShouldContain("forgotten");
+    }
+
+    [Theory]
+    [InlineData("CREATE POLICY extra ON users USING (coalesce(current_setting('app.tenant_id', true), '') IS NOT NULL)")]
+    [InlineData("CREATE POLICY extra ON users FOR SELECT USING (true)")]
+    [InlineData("ALTER POLICY tenant_isolation ON users WITH CHECK (current_setting('app.tenant_id', true) IS NOT NULL)")]
+    [InlineData("ALTER POLICY tenant_isolation ON users TO app_migrator")]
+    [InlineData("ALTER TABLE users NO FORCE ROW LEVEL SECURITY")]
+    public async Task A_weakened_table_is_reported(string change)
+    {
+        await using var connection = new NpgsqlConnection(database.AdminConnection);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(TestContext.Current.CancellationToken);
+        await connection.RunAsync(change);
+        (await connection.RowsAsync(TablesWithoutIsolation)).ShouldBe(["users"]);
+    }
+
+    [Fact]
+    public async Task Only_the_server_superuser_bypasses_isolation_and_truncate_is_not_granted()
+    {
+        (await database.AdminQueryAsync(
+            "SELECT rolname::text FROM pg_roles WHERE rolcanlogin AND (rolsuper OR rolbypassrls)"))
+            .ShouldBe(["postgres"]);
+
+        // TRUNCATE is not subject to row-level security.
+        (await database.AdminQueryAsync(
+            """
+            SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+              AND has_table_privilege('app_runtime', c.oid, 'TRUNCATE')
+            """)).ShouldBeEmpty();
     }
 
     [Fact]
