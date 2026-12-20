@@ -8,24 +8,30 @@ using YamlDotNet.Serialization;
 namespace SirketKarnesi.Architecture.Tests;
 
 /// <summary>
-/// AC-9, plan 0001: the table owner's credentials never reach a web host. The check is an allow
-/// list: a web host may be given the app_runtime password and nothing else.
+/// AC-9, plan 0001: the table owner's credentials stay in the migration step. The check is an allow
+/// list over every service: one that is not named here may receive no database secret at all.
 /// </summary>
 public sealed partial class ComposeCredentialTests
 {
-    private static readonly string[] WebHosts = ["api", "public-api"];
-    private static readonly string[] AllowedVariables = ["APP_RUNTIME_PASSWORD"];
+    private static readonly Dictionary<string, (string[] Variables, string? User)> Allowed = new()
+    {
+        ["postgres"] = (["POSTGRES_PASSWORD", "APP_MIGRATOR_PASSWORD", "APP_RUNTIME_PASSWORD"], null),
+        ["migrate"] = (["APP_MIGRATOR_PASSWORD"], "app_migrator"),
+        ["api"] = (["APP_RUNTIME_PASSWORD"], "app_runtime"),
+        ["cli"] = (["APP_RUNTIME_PASSWORD"], "app_runtime"),
+    };
 
     /// <summary>Keys that could bring in settings this test does not see.</summary>
-    private static readonly string[] OpaqueKeys = ["env_file", "extends", "secrets", "configs", "volumes", "volumes_from"];
+    private static readonly string[] OpaqueKeys = ["env_file", "extends", "secrets", "configs", "volumes_from"];
 
     [Fact]
-    public void Web_hosts_receive_no_credentials_but_the_runtime_accounts()
+    public void Every_service_receives_only_the_credentials_it_is_allowed()
     {
         var files = ComposeFiles();
         files.ShouldContain(file => Path.GetFileName(file) == "compose.yaml");
         files.SelectMany(file => Violations(File.ReadAllText(file))).ShouldBeEmpty();
-        WebHosts.ShouldBeSubsetOf(Services(Repository.Read("compose.yaml")).Keys);
+        string[] required = [.. Allowed.Keys, "public-api", "web"];
+        required.ShouldBeSubsetOf(Services(Repository.Read("compose.yaml")).Keys);
     }
 
     [Fact]
@@ -71,15 +77,24 @@ public sealed partial class ComposeCredentialTests
     [InlineData("environment: { A: 'Username=postgres;Password=x' }")]
     [InlineData("env_file: .env")]
     [InlineData("<<: *owner")]
-    public void A_leak_is_reported(string leak) =>
-        Violations($$"""
-            x-owner: &owner
-              environment: { ConnectionStrings__Migrator: x }
-            services:
-              api:
-                image: x
-                {{leak}}
-            """).ShouldNotBeEmpty();
+    public void A_leak_is_reported(string leak)
+    {
+        foreach (var service in new[] { "api", "public-api", "web", "a-later-host" })
+        {
+            Violations($$"""
+                x-owner: &owner
+                  environment: { ConnectionStrings__Migrator: x }
+                services:
+                  {{service}}:
+                    image: x
+                    {{leak}}
+                """).ShouldNotBeEmpty(service);
+        }
+    }
+
+    [Fact]
+    public void Another_file_pulled_in_is_reported() =>
+        Violations("include: [other.yaml]\nservices: { api: { image: x } }").ShouldNotBeEmpty();
 
     /// <summary>Every file compose would read on its own, an override included.</summary>
     private static List<string> ComposeFiles() =>
@@ -88,37 +103,51 @@ public sealed partial class ComposeCredentialTests
 
     private static IEnumerable<string> Violations(string yaml)
     {
-        foreach (var (name, service) in Services(yaml).Where(s => WebHosts.Contains(s.Key)))
+        var compose = Load(yaml);
+        if (compose.Include is not null)
         {
+            yield return "'include' pulls in a file this test does not read";
+        }
+
+        foreach (var (name, service) in compose.Services)
+        {
+            var (variables, user) = Allowed.GetValueOrDefault(name, ([], null));
             foreach (var key in service.Keys.Intersect(OpaqueKeys))
             {
                 yield return $"{name}: '{key}' can carry settings this test cannot see";
             }
 
             var text = Text(service);
-            if (text.Contains("migrator", StringComparison.OrdinalIgnoreCase))
+            if (text.Contains(".env", StringComparison.Ordinal))
+            {
+                yield return $"{name}: refers to an .env file";
+            }
+
+            if (text.Contains("migrator", StringComparison.OrdinalIgnoreCase)
+                && !variables.Contains("APP_MIGRATOR_PASSWORD"))
             {
                 yield return $"{name}: refers to the migrator";
             }
 
-            foreach (var variable in Variable().Matches(text).Select(m => m.Groups[1].Value).Except(AllowedVariables))
+            foreach (var variable in Variable().Matches(text).Select(m => m.Groups[1].Value).Except(variables))
             {
                 yield return $"{name}: receives {variable}";
             }
 
-            foreach (var user in UserName().Matches(text).Select(m => m.Groups[1].Value).Where(u => u != "app_runtime"))
+            foreach (var other in UserName().Matches(text).Select(m => m.Groups[1].Value).Where(u => u != user))
             {
-                yield return $"{name}: connects as {user}";
+                yield return $"{name}: connects as {other}";
             }
         }
     }
 
-    private static Dictionary<string, Dictionary<string, object>> Services(string yaml)
+    private static Dictionary<string, Dictionary<string, object>> Services(string yaml) => Load(yaml).Services;
+
+    private static ComposeFile Load(string yaml)
     {
         var parser = new MergingParser(new Parser(new StringReader(yaml)));
         parser.Consume<StreamStart>();
-        var file = new DeserializerBuilder().IgnoreUnmatchedProperties().Build().Deserialize<ComposeFile>(parser);
-        return file.Services;
+        return new DeserializerBuilder().IgnoreUnmatchedProperties().Build().Deserialize<ComposeFile>(parser);
     }
 
     private static string Text(Dictionary<string, object> service) =>
@@ -139,6 +168,9 @@ public sealed partial class ComposeCredentialTests
 
     private sealed class ComposeFile
     {
+        [YamlMember(Alias = "include")]
+        public object? Include { get; set; }
+
         [YamlMember(Alias = "services")]
         public Dictionary<string, Dictionary<string, object>> Services { get; set; } = [];
     }
