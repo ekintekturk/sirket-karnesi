@@ -1,0 +1,109 @@
+using System.Reflection;
+using ArchUnitNET.Domain;
+using ArchUnitNET.Loader;
+using Shouldly;
+using SirketKarnesi.Api;
+using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Cli;
+using SirketKarnesi.Domain.Common;
+using SirketKarnesi.Infrastructure.Persistence;
+using SirketKarnesi.PublicApi;
+using Xunit;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using Assembly = System.Reflection.Assembly;
+
+namespace SirketKarnesi.Architecture.Tests;
+
+/// <summary>docs/architecture.md, "Forbidden dependencies". The compiler cannot see a new reference as wrong.</summary>
+public sealed class DependencyRuleTests
+{
+    private static readonly Dictionary<string, Assembly> Projects = new()
+    {
+        ["Domain"] = typeof(Error).Assembly,
+        ["Application"] = typeof(IDispatcher).Assembly,
+        ["Infrastructure"] = typeof(Migrator).Assembly,
+        ["Api"] = typeof(ApiHost).Assembly,
+        ["PublicApi"] = typeof(PublicApiHost).Assembly,
+        ["Cli"] = typeof(CliApp).Assembly,
+    };
+
+    private static readonly ArchUnitNET.Domain.Architecture Loaded =
+        new ArchLoader().LoadAssemblies([.. Projects.Values]).Build();
+
+    public static TheoryData<string, string> Forbidden => new()
+    {
+        { "Domain", "Application" },
+        { "Domain", "Infrastructure" },
+        { "Domain", "Api" },
+        { "Domain", "PublicApi" },
+        { "Domain", "Cli" },
+        { "Application", "Infrastructure" },
+        { "Application", "Api" },
+        { "Application", "PublicApi" },
+        { "Application", "Cli" },
+        { "Infrastructure", "Api" },
+        { "Infrastructure", "PublicApi" },
+        { "Infrastructure", "Cli" },
+        { "Api", "PublicApi" },
+        { "PublicApi", "Api" },
+        { "Cli", "Api" },
+        { "Cli", "PublicApi" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Forbidden))]
+    public void A_project_does_not_use_a_forbidden_project(string from, string to)
+    {
+        var targets = Types().That().ResideInAssembly(Projects[to]);
+        var rule = Types().That().ResideInAssembly(Projects[from]).Should().NotDependOnAny(targets);
+        rule.Evaluate(Loaded).Where(r => !r.Passed).Select(r => r.Description).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Forbidden))]
+    public void A_project_does_not_reference_a_forbidden_project(string from, string to) =>
+        Repository.Read($"src/backend/{from}/{from}.csproj").ShouldNotContain($"/{to}.csproj");
+
+    [Fact]
+    public void Domain_uses_no_framework_package()
+    {
+        Projects["Domain"].GetReferencedAssemblies().Select(a => a.Name!)
+            .Where(name => !name.StartsWith("System.", StringComparison.Ordinal))
+            .ShouldBeEmpty();
+        Repository.Read("src/backend/Domain/Domain.csproj").ShouldNotContain("PackageReference");
+    }
+
+    [Fact]
+    public void A_feature_uses_another_feature_only_through_its_public_contract()
+    {
+        const string root = "SirketKarnesi.Application.";
+        string[] shared = ["Abstractions", "Pipeline"];
+        string? Feature(IType type) =>
+            type.Namespace.FullName.StartsWith(root, StringComparison.Ordinal)
+            && type.Namespace.FullName[root.Length..].Split('.')[0] is var name
+            && !shared.Contains(name)
+                ? name
+                : null;
+
+        Loaded.Types
+            .Where(type => Feature(type) is not null)
+            .SelectMany(type => type.Dependencies)
+            .Where(d => Feature(d.Target) is { } target && target != Feature(d.Origin))
+            .Where(d => d.Target.Visibility != Visibility.Public)
+            .Select(d => $"{d.Origin.FullName} -> {d.Target.FullName}")
+            .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Tenant_filters_are_never_switched_off_in_production_code() =>
+        Directory.EnumerateFiles(Repository.Path("src/backend"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => File.ReadAllText(file).Contains("IgnoreQueryFilters", StringComparison.Ordinal))
+            .ShouldBeEmpty();
+
+    [Fact]
+    public void Operator_commands_are_registered_by_the_cli_only() =>
+        Directory.EnumerateFiles(Repository.Path("src/backend"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => File.ReadAllText(file).Contains(".AddOperatorCommands(", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ShouldBe(["CliApp.cs"]);
+}

@@ -28,7 +28,8 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(provider.GetRequiredService<TenantGuardInterceptor>()));
         services.AddScoped<IOrganizationStore, OrganizationStore>();
-        services.AddSingleton<IDatabaseProbe, DatabaseProbe>();
+        services.AddSingleton<IDatabaseProbe>(_ => new DatabaseProbe(
+            configuration.GetRequiredConnectionString(RuntimeConnection)));
         return services;
     }
 

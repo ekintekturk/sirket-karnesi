@@ -3,25 +3,33 @@ using SirketKarnesi.Application.SystemStatus;
 
 namespace SirketKarnesi.Infrastructure.Persistence;
 
-internal sealed class DatabaseProbe(NpgsqlDataSource dataSource) : IDatabaseProbe
+/// <summary>
+/// Opens its own short-lived connection. A pooled one would wait on a frozen server for far longer
+/// than a user does: after a timeout the driver first asks that same server to cancel.
+/// </summary>
+internal sealed class DatabaseProbe(string connectionString) : IDatabaseProbe
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
+    private const int TimeoutSeconds = 2;
+
+    private readonly string _connectionString = new NpgsqlConnectionStringBuilder(connectionString)
+    {
+        Pooling = false,
+        Timeout = TimeoutSeconds,
+        CommandTimeout = TimeoutSeconds,
+        CancellationTimeout = -1,
+    }.ConnectionString;
 
     public async Task<bool> IsReachableAsync(CancellationToken cancellationToken)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(Timeout);
         try
         {
-            await using var command = dataSource.CreateCommand("SELECT 1");
-            await command.ExecuteScalarAsync(limit.Token);
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new NpgsqlCommand("SELECT 1", connection);
+            await command.ExecuteScalarAsync(cancellationToken);
             return true;
         }
         catch (NpgsqlException)
-        {
-            return false;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return false;
         }
