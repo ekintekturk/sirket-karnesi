@@ -60,8 +60,9 @@ public sealed partial class ComposeCredentialTests
     {
         string[] hosts = ["Api", "PublicApi", "Cli"];
         var settings = hosts
-            .SelectMany(host => Directory.EnumerateFiles(Repository.Path($"src/backend/{host}"), "*.json"))
-            .Where(file => Path.GetFileName(file) != "packages.lock.json")
+            .SelectMany(host => Directory.EnumerateFiles(
+                Repository.Path($"src/backend/{host}"), "*.json", SearchOption.AllDirectories))
+            .Where(file => Path.GetFileName(file) != "packages.lock.json" && !BuildOutput().IsMatch(file))
             .ToList();
         settings.ShouldNotBeEmpty();
         settings.Where(file => File.ReadAllText(file).Contains("ConnectionStrings", StringComparison.OrdinalIgnoreCase))
@@ -86,6 +87,9 @@ public sealed partial class ComposeCredentialTests
     [InlineData("environment: [APP_MIGRATOR_PASSWORD]")]
     [InlineData("environment: { A: 'Username=app_runtime;Password=${OTHER_PASSWORD}' }")]
     [InlineData("environment: { A: 'Username=postgres;Password=x' }")]
+    [InlineData("environment: { A: 'User Name=postgres;Password=x' }")]
+    [InlineData("environment: { A: 'UserId=postgres;Password=x' }")]
+    [InlineData("environment: { A: 'UID=postgres;Password=x' }")]
     [InlineData("env_file: .env")]
     [InlineData("volumes: ['./.env:/app/.env']")]
     [InlineData("volumes: ['./:/repo:ro']")]
@@ -185,15 +189,18 @@ public sealed partial class ComposeCredentialTests
     [GeneratedRegex(@"\$\{?([A-Za-z_][A-Za-z0-9_]*)")]
     private static partial Regex Variable();
 
-    [GeneratedRegex(@"User(?:name| Id)\s*=\s*([^;'""\s]*)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\bU(?:ser(?:\s*name|\s*id)?|id)\s*=\s*([^;'""\s]*)", RegexOptions.IgnoreCase)]
     private static partial Regex UserName();
+
+    [GeneratedRegex(@"[\\/](bin|obj)[\\/]")]
+    private static partial Regex BuildOutput();
 
     /// <summary>An .env file; `.env.example` appears in the error texts and holds names only.</summary>
     [GeneratedRegex(@"\.env(?!\.example)")]
     private static partial Regex EnvFile();
 
     /// <summary>The server's own superuser: its password, or a connection as that user.</summary>
-    [GeneratedRegex(@"POSTGRES_PASSWORD|User(name| Id)\s*=\s*postgres", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"POSTGRES_PASSWORD|\bU(ser(\s*name|\s*id)?|id)\s*=\s*postgres", RegexOptions.IgnoreCase)]
     private static partial Regex Superuser();
 
     private sealed class ComposeFile
