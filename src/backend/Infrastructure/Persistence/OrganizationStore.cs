@@ -16,7 +16,14 @@ internal sealed class OrganizationStore(AppDbContext db) : IOrganizationStore
             : (organization, await db.Users.AsNoTracking().ToListAsync(cancellationToken));
     }
 
-    public async Task<bool> TryAddAsync(
+    private static AddOutcome? OutcomeOf(PostgresException violation) => violation.ConstraintName switch
+    {
+        AppDbContext.UniqueEmailIndex => AddOutcome.EmailInUse,
+        AppDbContext.OrganizationKey => AddOutcome.AlreadyExists,
+        _ => null,
+    };
+
+    public async Task<AddOutcome> TryAddAsync(
         Organization organization, IReadOnlyList<User> users, CancellationToken cancellationToken)
     {
         db.Organizations.Add(organization);
@@ -24,15 +31,13 @@ internal sealed class OrganizationStore(AppDbContext db) : IOrganizationStore
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            return true;
+            return AddOutcome.Added;
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } violation
+            && OutcomeOf(violation) is not null)
         {
-            SqlState: PostgresErrorCodes.UniqueViolation,
-            ConstraintName: AppDbContext.UniqueEmailIndex,
-        })
-        {
-            return false;
+            return OutcomeOf(violation)!.Value;
         }
     }
 }

@@ -19,7 +19,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
         modelBuilder.Entity<Organization>(organization =>
         {
             organization.ToTable("organizations");
-            organization.HasKey(o => o.Id);
+            organization.HasKey(o => o.Id).HasName(OrganizationKey);
             organization.Property(o => o.Id).ValueGeneratedNever();
             organization.Property(o => o.Name).HasMaxLength(Organization.NameMaxLength);
             organization.Property(o => o.TimeZone).HasMaxLength(Organization.TimeZoneMaxLength);
@@ -44,5 +44,6 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
         });
     }
 
+    internal const string OrganizationKey = "pk_organizations";
     internal const string UniqueEmailIndex = "ux_users_normalized_email";
 }

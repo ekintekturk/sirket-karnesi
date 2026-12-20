@@ -23,9 +23,19 @@ public interface IOrganizationStore
     Task<(Organization Organization, IReadOnlyList<User> Users)?> FindCurrentAsync(
         CancellationToken cancellationToken);
 
-    /// <summary>Saves both; false when an e-mail is already used in any organization.</summary>
-    Task<bool> TryAddAsync(
+    Task<AddOutcome> TryAddAsync(
         Organization organization, IReadOnlyList<User> users, CancellationToken cancellationToken);
+}
+
+public enum AddOutcome
+{
+    Added,
+
+    /// <summary>An e-mail is already used, in this or any other organization.</summary>
+    EmailInUse,
+
+    /// <summary>The same organization was created by another run in the meantime.</summary>
+    AlreadyExists,
 }
 
 internal sealed class CreateOrganizationValidator : AbstractValidator<CreateOrganizationCommand>
@@ -36,6 +46,8 @@ internal sealed class CreateOrganizationValidator : AbstractValidator<CreateOrga
             .WithMessage("The organization id must be a version 7 UUID.");
         RuleFor(c => c.Name).NotEmpty().MaximumLength(Organization.NameMaxLength)
             .WithMessage("The organization needs a name of at most 200 characters.");
+        RuleFor(c => c.Name).Must(HasNoControlCharacters)
+            .WithMessage("The organization name must not contain control characters.");
         RuleFor(c => c.TimeZone).Must(zone => TimeZoneInfo.TryFindSystemTimeZoneById(zone ?? "", out _))
             .WithMessage("The time zone is unknown.");
         RuleFor(c => c.Users).NotEmpty().WithMessage("At least one user is required.");
@@ -49,10 +61,14 @@ internal sealed class CreateOrganizationValidator : AbstractValidator<CreateOrga
                 .WithMessage("Every user needs a name of at most 200 characters.");
             user.RuleFor(u => u.Email).NotEmpty().EmailAddress().MaximumLength(User.EmailMaxLength)
                 .WithMessage("Every user needs a valid e-mail.");
+            user.RuleFor(u => u).Must(u => HasNoControlCharacters(u.Name) && HasNoControlCharacters(u.Email))
+                .WithMessage("A user's name and e-mail must not contain control characters.");
             user.RuleFor(u => u.Role).Must(role => Roles.TryParse(role, out _))
                 .WithMessage(u => $"Unknown role '{u.Role}': use Owner, Sales, Finance or Viewer.");
         });
     }
+
+    private static bool HasNoControlCharacters(string? text) => text?.Any(char.IsControl) != true;
 }
 
 internal static class Roles
@@ -85,14 +101,22 @@ internal sealed class CreateOrganizationHandler(IOrganizationStore store)
 
         if (await store.FindCurrentAsync(cancellationToken) is { } existing)
         {
-            return IsSame(existing.Organization, existing.Users, organization, users)
-                ? Result<CreateOrganizationResult>.Success(new CreateOrganizationResult(false))
-                : Fail("organization_differs", "This organization already exists with different data.");
+            return Compare(existing);
         }
 
-        return await store.TryAddAsync(organization, users, cancellationToken)
-            ? Result<CreateOrganizationResult>.Success(new CreateOrganizationResult(true))
-            : Fail("email_in_use", "One of the e-mail addresses is already in use.");
+        return await store.TryAddAsync(organization, users, cancellationToken) switch
+        {
+            AddOutcome.Added => Result<CreateOrganizationResult>.Success(new CreateOrganizationResult(true)),
+            AddOutcome.EmailInUse => Fail("email_in_use", "One of the e-mail addresses is already in use."),
+            _ => await store.FindCurrentAsync(cancellationToken) is { } winner
+                ? Compare(winner)
+                : Fail("organization_busy", "This organization is being changed by another run; try again."),
+        };
+
+        Result<CreateOrganizationResult> Compare((Organization Organization, IReadOnlyList<User> Users) found) =>
+            IsSame(found.Organization, found.Users, organization, users)
+                ? Result<CreateOrganizationResult>.Success(new CreateOrganizationResult(false))
+                : Fail("organization_differs", "This organization already exists with different data.");
 
         User ToUser(NewUser user)
         {

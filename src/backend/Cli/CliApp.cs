@@ -23,6 +23,7 @@ public sealed class CliApp
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        RespectNullableAnnotations = true,
     };
 
     public static async Task<int> RunAsync(
@@ -50,7 +51,7 @@ public sealed class CliApp
                     return 2;
             }
         }
-        catch (MissingSettingException exception)
+        catch (SettingException exception)
         {
             await error.WriteLineAsync(exception.Message);
         }
@@ -58,7 +59,7 @@ public sealed class CliApp
         {
             await error.WriteLineAsync("The file is not a valid organization file.");
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             await error.WriteLineAsync("The file cannot be read.");
         }
@@ -66,9 +67,16 @@ public sealed class CliApp
         {
             await error.WriteLineAsync($"The database refused the operation ({exception.SqlState}).");
         }
-        catch (NpgsqlException)
+        catch (Exception exception) when (exception is NpgsqlException || exception.InnerException is NpgsqlException)
         {
-            await error.WriteLineAsync("The database cannot be reached.");
+            await error.WriteLineAsync(exception.InnerException is PostgresException refused
+                ? $"The database refused the operation ({refused.SqlState})."
+                : "The database cannot be reached.");
+        }
+        catch (Exception exception)
+        {
+            // Last resort: the type only, because a message can quote input or settings.
+            await error.WriteLineAsync($"The command failed unexpectedly ({exception.GetType().Name}).");
         }
 
         return 1;
@@ -81,9 +89,18 @@ public sealed class CliApp
         TextWriter error,
         CancellationToken cancellationToken)
     {
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException();
+        }
+
         await using var stream = File.OpenRead(path);
         var file = await JsonSerializer.DeserializeAsync<OrganizationFile>(stream, Json, cancellationToken)
             ?? throw new JsonException();
+        if (file.Users.Any(user => user is null))
+        {
+            throw new JsonException();
+        }
 
         var services = new ServiceCollection();
         services.AddApplication().AddOperatorCommands().AddInfrastructure(configuration);

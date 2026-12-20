@@ -117,6 +117,90 @@ public sealed class CreateOrganizationTests(DatabaseFixture database) : IDisposa
         run.Error.ShouldNotContain(secret);
     }
 
+    [Theory]
+    [InlineData("org")]
+    [InlineData("migrate")]
+    public async Task A_password_that_breaks_the_connection_string_is_never_quoted(string command)
+    {
+        var id = Guid.CreateVersion7();
+        const string broken = "Host=db;Username=x;Password=abc;TopSecretTail=1";
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Runtime"] = broken,
+            ["ConnectionStrings:Migrator"] = broken,
+        }).Build();
+        var run = command == "migrate"
+            ? await RunAsync(["migrate"], settings)
+            : await RunAsync(File(id, Users($"{id:N}", "Owner")), settings);
+
+        run.Code.ShouldBe(1);
+        run.Error.ShouldStartWith("Invalid setting 'ConnectionStrings:");
+        run.Error.ShouldNotContain("topsecrettail", Case.Insensitive);
+        run.Error.ShouldNotContain("abc");
+    }
+
+    [Theory]
+    [InlineData("""{ "id": "ID", "name": "X", "users": null }""")]
+    [InlineData("""{ "id": "ID", "name": "X", "users": [null] }""")]
+    [InlineData("""{ "id": "ID", "name": null, "users": [] }""")]
+    [InlineData("""{ "id": "ID", "name": "X", "users": [{ "name": null, "email": "a@b.test", "role": "Owner" }] }""")]
+    [InlineData("""{ "id": "ID", "name": "X" }""")]
+    [InlineData("null")]
+    [InlineData("not json")]
+    public async Task A_malformed_file_is_refused_plainly(string content)
+    {
+        var id = Guid.CreateVersion7();
+        var path = Path.Combine(_files.FullName, "malformed.json");
+        await System.IO.File.WriteAllTextAsync(
+            path, content.Replace("ID", id.ToString()), TestContext.Current.CancellationToken);
+        (await RunAsync(["org", "create", "--file", path]))
+            .ShouldBe((1, "", "The file is not a valid organization file."));
+        (await database.SnapshotAsync(id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_control_character_is_refused_plainly()
+    {
+        var id = Guid.CreateVersion7();
+        var run = await RunAsync(File(id, [("Ad\0Soyad", $"{id:N}@ornek.test", "Owner")]));
+        run.ShouldBe((1, "", "A user's name and e-mail must not contain control characters."));
+        (await database.SnapshotAsync(id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_path_that_is_no_readable_file_is_refused_plainly()
+    {
+        foreach (var path in new[] { _files.FullName, Path.Combine(_files.FullName, "missing.json"), "" })
+        {
+            (await RunAsync(["org", "create", "--file", path]))
+                .ShouldBe((1, "", "The file cannot be read."));
+        }
+    }
+
+    [Fact]
+    public async Task An_unreachable_database_is_reported_plainly()
+    {
+        var id = Guid.CreateVersion7();
+        var closed = new Npgsql.NpgsqlConnectionStringBuilder(database.RuntimeConnection) { Host = "127.0.0.1", Port = 1 };
+        (await RunAsync(File(id, Users($"{id:N}", "Owner")), database.Configuration(closed.ConnectionString)))
+            .ShouldBe((1, "", "The database cannot be reached."));
+    }
+
+    [Fact]
+    public async Task The_same_file_run_several_times_at_once_creates_one_organization()
+    {
+        for (var round = 0; round < 5; round++)
+        {
+            var id = Guid.CreateVersion7();
+            var file = File(id, Users($"{id:N}", "Owner", "Viewer"));
+            var runs = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() => RunAsync(file))));
+
+            runs.Select(run => run.Error).ShouldAllBe(error => error == "");
+            runs.Count(run => run.Output == "Organization created.").ShouldBe(1);
+            (await database.AdminQueryAsync("SELECT id FROM users WHERE tenant_id = $1", id)).Count.ShouldBe(2);
+        }
+    }
+
     [Fact]
     public async Task Migrating_twice_is_harmless_and_unknown_usage_is_explained()
     {

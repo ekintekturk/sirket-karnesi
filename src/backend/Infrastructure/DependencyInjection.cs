@@ -36,12 +36,25 @@ public static class DependencyInjection
     /// <summary>Names the missing setting; never prints a value.</summary>
     public static string GetRequiredConnectionString(this IConfiguration configuration, string name)
     {
+        var setting = $"ConnectionStrings:{name}";
         var value = configuration.GetConnectionString(name);
-        return string.IsNullOrWhiteSpace(value)
-            ? throw new MissingSettingException($"ConnectionStrings:{name}")
-            : value;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new SettingException(
+                $"Missing setting '{setting}': supply it with user-secrets or an environment variable.");
+        }
+
+        try
+        {
+            return new NpgsqlConnectionStringBuilder(value).ConnectionString;
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
+        {
+            // The driver's message can quote a part of the password, so it is not passed on.
+            throw new SettingException($"Invalid setting '{setting}': it is not a valid connection string.");
+        }
     }
 }
 
-public sealed class MissingSettingException(string setting)
-    : InvalidOperationException($"Missing setting '{setting}': supply it with user-secrets or an environment variable.");
+/// <summary>A setting is missing or unusable. The message names the setting, never its value.</summary>
+public sealed class SettingException(string message) : InvalidOperationException(message);
