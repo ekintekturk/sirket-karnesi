@@ -31,7 +31,7 @@ public sealed class IsolationCatalogTests(DatabaseFixture database)
             AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) = 1
             AND EXISTS (
               SELECT 1 FROM pg_policy p
-              WHERE p.polrelid = c.oid AND p.polcmd = '*' AND p.polroles = '{{0}}'::oid[]
+              WHERE p.polrelid = c.oid AND p.polcmd = '*' AND p.polroles = ARRAY[0]::oid[]
                 AND pg_get_expr(p.polqual, p.polrelid) = expected.rule
                 AND pg_get_expr(p.polwithcheck, p.polrelid) = expected.rule))
         ORDER BY 1
