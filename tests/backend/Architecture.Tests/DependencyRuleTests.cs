@@ -108,7 +108,8 @@ public sealed class DependencyRuleTests
             .Where(file => File.ReadAllText(file) is var code
                 && (code.Contains("Npgsql.", StringComparison.Ordinal)
                     || code.Contains("using Npgsql;", StringComparison.Ordinal)
-                    || code.Contains("GetDbConnection", StringComparison.Ordinal)))
+                    || code.Contains("GetDbConnection", StringComparison.Ordinal)
+                    || code.Contains("GetDbTransaction", StringComparison.Ordinal)))
             .Select(file => Path.GetFileName(file)!)
             .Where(name => !name.EndsWith(".Designer.cs", StringComparison.Ordinal)
                 && name != "AppDbContextModelSnapshot.cs")
