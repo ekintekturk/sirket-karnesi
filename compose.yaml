@@ -1,0 +1,73 @@
+# The local environment: `docker compose up --build`, then http://localhost:8080 (README.md).
+# Secrets come from .env (names in .env.example). Ports are bound to this machine only.
+name: sirket-karnesi
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: sirket_karnesi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?see .env.example}
+      APP_MIGRATOR_PASSWORD: ${APP_MIGRATOR_PASSWORD:?see .env.example}
+      APP_RUNTIME_PASSWORD: ${APP_RUNTIME_PASSWORD:?see .env.example}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./deploy/postgres/init-roles.sh:/docker-entrypoint-initdb.d/init-roles.sh:ro
+    healthcheck:
+      # Over TCP: the server that runs the init scripts listens on its socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "sirket_karnesi"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The only container that holds the table owner's credentials. Runs once and exits.
+  migrate:
+    build: { context: ., dockerfile: src/backend/Dockerfile, target: cli }
+    command: ["migrate"]
+    environment:
+      ConnectionStrings__Migrator: Host=postgres;Database=sirket_karnesi;GSS Encryption Mode=Disable;Username=app_migrator;Password=${APP_MIGRATOR_PASSWORD:?see .env.example}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: src/backend/Dockerfile, target: api }
+    environment:
+      ConnectionStrings__Runtime: Host=postgres;Database=sirket_karnesi;GSS Encryption Mode=Disable;Username=app_runtime;Password=${APP_RUNTIME_PASSWORD:?see .env.example}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  public-api:
+    build: { context: ., dockerfile: src/backend/Dockerfile, target: public-api }
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
+    ports: ["127.0.0.1:8081:8080"]
+
+  web:
+    build: src/frontend
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [api]
+
+  # Operator commands: docker compose run --rm cli org create --file organization.json
+  cli:
+    build: { context: ., dockerfile: src/backend/Dockerfile, target: cli }
+    profiles: [tools]
+    working_dir: /sample
+    environment:
+      ConnectionStrings__Runtime: Host=postgres;Database=sirket_karnesi;GSS Encryption Mode=Disable;Username=app_runtime;Password=${APP_RUNTIME_PASSWORD:?see .env.example}
+    volumes:
+      - ./deploy/sample:/sample:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Started but unused until a feature needs it (spec 0001).
+  redis:
+    image: redis:8-alpine
+
+  # Grafana with traces, metrics and logs: http://localhost:3000
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.44.0
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  postgres:

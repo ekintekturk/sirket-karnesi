@@ -1,0 +1,8 @@
+*
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!BannedSymbols.txt
+!src/backend
+**/bin
+**/obj
