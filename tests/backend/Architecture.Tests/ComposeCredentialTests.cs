@@ -76,6 +76,8 @@ public sealed partial class ComposeCredentialTests
     [InlineData("environment: { A: 'Username=app_runtime;Password=${OTHER_PASSWORD}' }")]
     [InlineData("environment: { A: 'Username=postgres;Password=x' }")]
     [InlineData("env_file: .env")]
+    [InlineData("volumes: ['./.env:/app/.env']")]
+    [InlineData("environment: { P: '${POSTGRES_PASSWORD}' }")]
     [InlineData("<<: *owner")]
     public void A_leak_is_reported(string leak)
     {
@@ -118,7 +120,7 @@ public sealed partial class ComposeCredentialTests
             }
 
             var text = Text(service);
-            if (text.Contains(".env", StringComparison.Ordinal))
+            if (EnvFile().IsMatch(text))
             {
                 yield return $"{name}: refers to an .env file";
             }
@@ -161,6 +163,10 @@ public sealed partial class ComposeCredentialTests
 
     [GeneratedRegex(@"User(?:name| Id)\s*=\s*([^;'""\s]*)", RegexOptions.IgnoreCase)]
     private static partial Regex UserName();
+
+    /// <summary>An .env file; `.env.example` appears in the error texts and holds names only.</summary>
+    [GeneratedRegex(@"\.env(?!\.example)")]
+    private static partial Regex EnvFile();
 
     /// <summary>The server's own superuser: its password, or a connection as that user.</summary>
     [GeneratedRegex(@"POSTGRES_PASSWORD|User(name| Id)\s*=\s*postgres", RegexOptions.IgnoreCase)]
