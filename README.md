@@ -40,6 +40,7 @@ You also need the .NET 10 SDK and Node 24 with corepack. Docker must be running 
 To change the API: run the `OpenApiDocumentTests` test once with `UPDATE_OPENAPI=1`, then
 `corepack pnpm run api:generate` in `src/frontend`.
 
-To add a migration: `dotnet ef migrations add <Name> -p src/backend/Infrastructure -o
+To add a migration you need the EF Core tool once (`dotnet tool install -g dotnet-ef --version 10.0.*`), then:
+`dotnet ef migrations add <Name> -p src/backend/Infrastructure -o
 Persistence/Migrations`. A new table needs row-level security and a grant to `app_runtime`, as in the
 first migration; the check is red for a table without row-level security.
