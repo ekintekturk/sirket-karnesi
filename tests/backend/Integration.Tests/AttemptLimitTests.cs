@@ -127,6 +127,50 @@ public sealed class AttemptLimitTests(DatabaseFixture database)
         answers.Count(a => a.StatusCode == HttpStatusCode.TooManyRequests).ShouldBe(11);
     }
 
+    /// <summary>
+    /// VERIFY round 1, L-1 (AC-8): refusals by the pair block and by both address limits are neither
+    /// counted nor extend the wait. Short windows; Retry-After shrinks and the limit ends on time.
+    /// </summary>
+    public static TheoryData<string> Refusers => new() { "pair block", "attempts per minute", "failures per hour" };
+
+    [Theory]
+    [MemberData(nameof(Refusers))]
+    public async Task A_refused_attempt_neither_counts_nor_extends_the_wait(string limit)
+    {
+        var window = TimeSpan.FromSeconds(3);
+        var limits = limit switch
+        {
+            "pair block" => new AttemptLimits { PairFailures = 2, PairBlock = window },
+            "attempts per minute" => new AttemptLimits { AttemptsPerMinute = 2, AttemptWindow = window },
+            _ => new AttemptLimits { FailuresPerHour = 2, FailureWindow = window },
+        };
+        var tenant = await database.CreateSignedUpTenantAsync("Limit I");
+        await using var api = new TestApi(database, Limits(limits));
+        using var client = api.Client(Peer());
+        for (var i = 0; i < 2; i++)
+        {
+            (await client.SignInAsync(tenant.Email, Wrong)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        // The first refusal says when the limit ends; refusals after it must not move that moment.
+        var firstRefusal = TimeProvider.System.GetTimestamp();
+        var waits = new List<int>();
+        for (var i = 0; i < 4; i++)
+        {
+            using var refused = await client.SignInAsync(tenant.Email, Wrong);
+            refused.StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+            waits.Add(int.Parse(refused.Headers.GetValues("Retry-After").Single()));
+            await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+        }
+
+        waits.ShouldBe(waits.OrderByDescending(w => w).ToList());
+        waits[^1].ShouldBeLessThan(waits[0]);
+
+        var end = TimeSpan.FromSeconds(waits[0]) + TimeSpan.FromMilliseconds(300);
+        await Task.Delay(end - TimeProvider.System.GetElapsedTime(firstRefusal), TestContext.Current.CancellationToken);
+        (await client.SignInAsync(tenant.Email, DatabaseFixture.Password)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task An_address_is_stopped_after_thirty_attempts_a_minute()
     {

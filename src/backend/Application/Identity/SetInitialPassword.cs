@@ -25,6 +25,11 @@ internal sealed class SetInitialPasswordValidator : AbstractValidator<SetInitial
         RuleFor(c => c.Email).NotEmpty().EmailAddress().WithMessage("A valid e-mail is required.");
         RuleFor(c => c.Password).Must(p => p is { Length: >= MinLength and <= MaxLength })
             .WithMessage($"The password must be {MinLength} to {MaxLength} characters long.");
+
+        // Input validation, not a character-kind rule: no form field can carry these, and the
+        // password is never changed afterwards (spec 0002, R6; VERIFY round 1, L-2).
+        RuleFor(c => c.Password).Must(p => p is null || !p.Any(char.IsControl))
+            .WithMessage("The password contains a control character, such as a line end (CR) from a Windows .env file or a tab; remove it and run the command again.");
     }
 }
 

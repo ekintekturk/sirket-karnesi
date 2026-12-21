@@ -79,6 +79,49 @@ public sealed class SetInitialPasswordTests(DatabaseFixture database) : IDisposa
         (await Hash(tenant)).ShouldBe("");
     }
 
+    /// <summary>VERIFY round 1, L-2: a control character would make the form unable to sign in, for good.</summary>
+    [Theory]
+    [InlineData("ilk-parola-uzun-123\r")]
+    [InlineData("ilk-parola\tuzun-123")]
+    [InlineData("ilk-parola\nuzun-123")]
+    [InlineData("ilk-parola\0uzun-123")]
+    [InlineData("\u007Filk-parola-uzun-123")]
+    public async Task A_password_with_a_control_character_is_refused_and_nothing_is_written(string password)
+    {
+        var tenant = await database.CreateTenantAsync("Password K");
+        var run = await RunAsync(tenant, password: password);
+        run.Code.ShouldBe(1);
+        run.Error.ShouldContain("control character");
+        run.Error.ShouldNotContain(password.Trim());
+        (await Hash(tenant)).ShouldBe("");
+    }
+
+    /// <summary>The real path: the variable read from the process environment, as a CRLF .env leaves it.</summary>
+    [Fact]
+    public async Task A_carriage_return_in_the_environment_variable_is_refused()
+    {
+        var tenant = await database.CreateTenantAsync("Password L");
+        Environment.SetEnvironmentVariable(CliApp.PasswordSetting, Secret + "\r");
+        try
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var code = await CliApp.RunAsync(
+                ["user", "set-password", "--org", tenant.Id.ToString(), "--email", tenant.Email],
+                new ConfigurationBuilder().AddInMemoryCollection(database.Settings()).Build(),
+                output, error, TestContext.Current.CancellationToken, new FixedPrompt(null));
+
+            code.ShouldBe(1);
+            error.ToString().ShouldContain("control character");
+            error.ToString().ShouldNotContain(Secret);
+            (await Hash(tenant)).ShouldBe("");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(CliApp.PasswordSetting, null);
+        }
+    }
+
     [Theory]
     [InlineData(12)]
     [InlineData(128)]
