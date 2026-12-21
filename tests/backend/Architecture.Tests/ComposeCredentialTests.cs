@@ -78,8 +78,9 @@ public sealed partial class ComposeCredentialTests
 
         var roles = Repository.Read("deploy/postgres/init-roles.sh").Split('\n')
             .Where(line => line.StartsWith("CREATE ROLE", StringComparison.Ordinal)).ToList();
-        roles.Count.ShouldBe(2);
+        roles.Count.ShouldBe(3);
         roles.ShouldAllBe(line => line.Contains("NOSUPERUSER") && line.Contains("NOBYPASSRLS"));
+        roles.Single(line => line.Contains("app_sign_in_lookup")).ShouldContain(" NOLOGIN ");
     }
 
     [Theory]

@@ -3,8 +3,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.Identity;
 using SirketKarnesi.Application.SystemStatus;
 using SirketKarnesi.Application.Tenancy;
+using SirketKarnesi.Infrastructure.Identity;
 using SirketKarnesi.Infrastructure.Persistence;
 
 namespace SirketKarnesi.Infrastructure;
@@ -28,6 +30,7 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(provider.GetRequiredService<TenantGuardInterceptor>()));
         services.AddScoped<IOrganizationStore, OrganizationStore>();
+        services.AddSingleton<ISignInLookup, SignInLookup>();
         services.AddSingleton<IDatabaseProbe>(_ => new DatabaseProbe(
             configuration.GetRequiredConnectionString(RuntimeConnection)));
         return services;
