@@ -21,7 +21,7 @@ boundaries that architecture tests can enforce.
 | `src/backend/Infrastructure` | EF Core/Npgsql, RLS session setup, Redis, e-mail, Excel reader (ClosedXML), OTel exporters. | Persistence and external I/O. |
 | `src/backend/Api` | Internal HTTP API: JWT auth, RBAC, composition root. | Internal endpoints. |
 | `src/backend/PublicApi` | Separate host: tokenized public quote view/approve only. | Public endpoints, public rate limits. |
-| `src/backend/Cli` | Operator commands: `migrate`, `org create`. The only code that uses the migration role and the only place where a command names its own tenant. | Operator access. |
+| `src/backend/Cli` | Operator commands: `migrate`, `org create`, `user set-password`. The only code that uses the migration role and the only place where a command names its own tenant. | Operator access. |
 | `src/frontend` | Vite multi-page: `app` (internal SPA) and `public-quote` (approval page). API client generated from OpenAPI. | UI. |
 
 ## Communication rules
@@ -44,6 +44,16 @@ boundaries that architecture tests can enforce.
   business table has `FORCE ROW LEVEL SECURITY`. Migrations run under a separate role, in a
   separate one-shot container; its credentials never reach `Api` or `PublicApi`.
 - `organizations` is the tenant itself: it has no `tenant_id` and is isolated by its own `id`.
+- **The one exception: sign-in** (ADR 0002). Before the tenant is known, sign-in finds a user by exact
+  e-mail through `sign_in.find_sign_in_identity`: a `SECURITY DEFINER` function owned by the
+  `NOLOGIN` role `app_sign_in_lookup`, with a fixed `search_path`, returning at most one row of three
+  values. `app_runtime` may only execute it, and only `SignInHandler` uses it (architecture test).
+  Sign-in, renewal and sign-out then name their tenant from what they verified (the found user, or
+  the signed renewal credential) and run in a normal tenant scope. Every other request takes its
+  tenant from the access token's `tid` claim only; a tenant id in a header, the query or the body
+  is ignored.
+- **Authorization** is default-deny: a tenant request that names no roles (`[AllowedRoles]`) is
+  refused, and an architecture test turns red for one.
 - A new table is covered without anyone remembering it: a test reads the database catalog and fails
   for every table without forced isolation.
 - `IgnoreQueryFilters()` only in one audited place (system jobs); an architecture test forbids it

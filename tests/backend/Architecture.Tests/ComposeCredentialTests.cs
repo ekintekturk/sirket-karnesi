@@ -17,7 +17,7 @@ public sealed partial class ComposeCredentialTests
     {
         ["postgres"] = (["POSTGRES_PASSWORD", "APP_MIGRATOR_PASSWORD", "APP_RUNTIME_PASSWORD"], null),
         ["migrate"] = (["APP_MIGRATOR_PASSWORD"], "app_migrator"),
-        ["api"] = (["APP_RUNTIME_PASSWORD"], "app_runtime"),
+        ["api"] = (["APP_RUNTIME_PASSWORD", "AUTH_TOKEN_KEY", "AUTH_DIGEST_KEY"], "app_runtime"),
         ["cli"] = (["APP_RUNTIME_PASSWORD"], "app_runtime"),
     };
 
