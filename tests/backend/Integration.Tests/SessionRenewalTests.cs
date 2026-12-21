@@ -67,6 +67,40 @@ public sealed class SessionRenewalTests(DatabaseFixture database)
         expired.Headers.GetValues("Set-Cookie").Single().ShouldContain("expires=Thu, 01 Jan 1970", Case.Insensitive);
     }
 
+    /// <summary>
+    /// Review 0002, M-1: a revoke that meets a renewal in flight still reaches the successor. Sign-out
+    /// and a second use of the same credential each race a renewal; afterwards no session lives.
+    /// </summary>
+    [Fact]
+    public async Task A_revoke_racing_a_renewal_leaves_no_live_session_in_the_family()
+    {
+        var tenant = await database.CreateSignedUpTenantAsync("Renewal D");
+        await using var api = new TestApi(database);
+        for (var round = 0; round < 20; round++)
+        {
+            using var signedIn = await api.Client("192.0.2.36").SignInAsync(tenant.Email, DatabaseFixture.Password);
+            var credential = signedIn.Credential()!;
+            using var renewer = Holding(api, credential);
+            using var other = Holding(api, credential);
+            await Task.WhenAll(
+                renewer.RenewAsync(),
+                round % 2 == 0
+                    ? other.PostAsync("/api/auth/sign-out", null, TestContext.Current.CancellationToken)
+                    : other.RenewAsync());
+        }
+
+        (await database.AdminQueryAsync(
+            "SELECT count(*)::text FROM sign_in_sessions WHERE tenant_id = $1 AND revoked_at IS NULL", tenant.Id))
+            .ShouldBe(["0"]);
+    }
+
+    private static HttpClient Holding(TestApi api, string credential)
+    {
+        var client = api.Client("192.0.2.37");
+        client.DefaultRequestHeaders.Add("Cookie", $"sk_renewal={credential}");
+        return client;
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("not-a-credential")]

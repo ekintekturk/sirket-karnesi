@@ -154,6 +154,8 @@ public sealed class SignInTests
         public Task<bool> TryUseSessionAsync(Guid sessionId, DateTimeOffset now, CancellationToken cancellationToken) =>
             Task.FromResult(true);
 
+        public Task LockFamilyAsync(Guid familyId, CancellationToken cancellationToken) => Task.CompletedTask;
+
         public Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 

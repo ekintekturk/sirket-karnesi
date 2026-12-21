@@ -43,6 +43,28 @@ public sealed class SetInitialPasswordTests(DatabaseFixture database) : IDisposa
         (await Hash(tenant)).ShouldBe("");
     }
 
+    /// <summary>Review 0002, L-3: user-secrets is a file; a password there is not taken.</summary>
+    [Fact]
+    public async Task A_password_in_the_settings_is_not_taken()
+    {
+        var tenant = await database.CreateTenantAsync("Password J");
+        var settings = database.Settings();
+        settings["INITIAL_PASSWORD"] = Secret;
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var prompt = new FixedPrompt(null);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = await CliApp.RunAsync(
+            ["user", "set-password", "--org", tenant.Id.ToString(), "--email", tenant.Email],
+            configuration, output, error, TestContext.Current.CancellationToken, prompt, () => null);
+
+        code.ShouldBe(1);
+        prompt.Asked.ShouldBeTrue();
+        error.ToString().ShouldContain("INITIAL_PASSWORD");
+        (await Hash(tenant)).ShouldBe("");
+    }
+
     [Theory]
     [InlineData(11)]
     [InlineData(129)]
@@ -127,14 +149,12 @@ public sealed class SetInitialPasswordTests(DatabaseFixture database) : IDisposa
     private async Task<(int Code, string Output, string Error)> RunAsync(
         TestTenant tenant, string? password = null, IPasswordPrompt? prompt = null, string[]? extra = null)
     {
-        var settings = database.Settings();
-        settings["INITIAL_PASSWORD"] = password;
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(database.Settings()).Build();
         using var output = new StringWriter();
         using var error = new StringWriter();
         var code = await CliApp.RunAsync(
             ["user", "set-password", "--org", tenant.Id.ToString(), "--email", tenant.Email, .. extra ?? []],
-            configuration, output, error, TestContext.Current.CancellationToken, prompt ?? new FixedPrompt(null));
+            configuration, output, error, TestContext.Current.CancellationToken, prompt ?? new FixedPrompt(null), () => password);
         return (code, output.ToString().Trim(), error.ToString().Trim());
     }
 

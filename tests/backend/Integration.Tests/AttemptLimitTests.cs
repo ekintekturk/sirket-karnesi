@@ -97,6 +97,36 @@ public sealed class AttemptLimitTests(DatabaseFixture database)
         (await api.Client(known).SignInAsync(tenant.Email, DatabaseFixture.Password)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    /// <summary>Review 0002, H-1: attempts sent at once cannot all pass before the first is counted.</summary>
+    [Fact]
+    public async Task Parallel_wrong_attempts_on_one_pair_are_let_through_five_times_only()
+    {
+        var tenant = await database.CreateSignedUpTenantAsync("Limit G");
+        await using var api = new TestApi(database);
+        var peer = Peer();
+        var answers = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => api.Client(peer).SignInAsync(tenant.Email, Wrong)));
+
+        answers.Count(a => a.StatusCode == HttpStatusCode.Unauthorized).ShouldBe(5);
+        answers.Count(a => a.StatusCode == HttpStatusCode.TooManyRequests).ShouldBe(7);
+    }
+
+    /// <summary>Review 0002, H-1: once the account waits, a burst from new addresses gets one attempt.</summary>
+    [Fact]
+    public async Task After_five_failures_a_parallel_burst_from_new_addresses_gets_one_attempt()
+    {
+        var tenant = await database.CreateSignedUpTenantAsync("Limit H");
+        await using var api = new TestApi(database);
+        for (var i = 0; i < 5; i++)
+        {
+            (await api.Client(Peer()).SignInAsync(tenant.Email, Wrong)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => api.Client(Peer()).SignInAsync(tenant.Email, Wrong)));
+
+        answers.Count(a => a.StatusCode == HttpStatusCode.Unauthorized).ShouldBe(1);
+        answers.Count(a => a.StatusCode == HttpStatusCode.TooManyRequests).ShouldBe(11);
+    }
+
     [Fact]
     public async Task An_address_is_stopped_after_thirty_attempts_a_minute()
     {

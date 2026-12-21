@@ -23,15 +23,20 @@ public sealed record AttemptLimits
 }
 
 /// <summary>
-/// Counters in Redis, each check and update in one script so parallel attempts cannot slip between
-/// them. Key names are keyed digests: neither an e-mail nor an address is stored (spec 0002, R4).
+/// Counters in Redis. The attempt is checked and reserved as a failure in one script, before the slow
+/// password hash: parallel attempts cannot all pass a check that only a later step would update
+/// (review 0002, H-1). A success gives the reservation back. Key names are keyed digests: neither an
+/// e-mail nor an address is stored (spec 0002, R4).
 /// </summary>
 internal sealed class RedisAttemptLimiter(IConfiguration configuration, AuthSettings settings, AttemptLimits limits)
     : IAttemptLimiter, IAsyncDisposable
 {
     private const string Prefix = "sk:attempt:";
 
-    /// <summary>Address limits, the pair block, then the account's wait unless the address is known.</summary>
+    /// <summary>
+    /// Address limits, the pair block, then the account's wait unless the address is known. An attempt
+    /// let through is counted as a failure at once, and the block or wait it causes is set at once.
+    /// </summary>
     private const string Begin = """
         local function left(key)
           local t = redis.call('PTTL', key)
@@ -48,30 +53,28 @@ internal sealed class RedisAttemptLimiter(IConfiguration configuration, AuthSett
           if wait > 0 then return wait end
         end
         if redis.call('INCR', KEYS[1]) == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[3]) end
-        return 0
-        """;
-
-    private const string Failed = """
-        if redis.call('INCR', KEYS[1]) == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
-        local pair = redis.call('INCR', KEYS[2])
-        redis.call('PEXPIRE', KEYS[2], ARGV[3])
-        if pair >= tonumber(ARGV[2]) then
-          redis.call('SET', KEYS[3], '1', 'PX', ARGV[3])
-          redis.call('DEL', KEYS[2])
+        if redis.call('INCR', KEYS[2]) == 1 then redis.call('PEXPIRE', KEYS[2], ARGV[4]) end
+        local pair = redis.call('INCR', KEYS[6])
+        redis.call('PEXPIRE', KEYS[6], ARGV[6])
+        if pair >= tonumber(ARGV[5]) then
+          redis.call('SET', KEYS[3], '1', 'PX', ARGV[6])
+          redis.call('DEL', KEYS[6])
         end
-        local account = redis.call('INCR', KEYS[4])
-        redis.call('PEXPIRE', KEYS[4], ARGV[4])
-        local over = account - tonumber(ARGV[5])
+        local account = redis.call('INCR', KEYS[7])
+        redis.call('PEXPIRE', KEYS[7], ARGV[7])
+        local over = account - tonumber(ARGV[8])
         if over > 0 then
-          local wait = math.min(tonumber(ARGV[6]) * 2 ^ (over - 1), tonumber(ARGV[7]))
-          redis.call('SET', KEYS[5], '1', 'PX', math.floor(wait))
+          local wait = math.min(tonumber(ARGV[9]) * 2 ^ (over - 1), tonumber(ARGV[10]))
+          redis.call('SET', KEYS[4], '1', 'PX', math.floor(wait))
         end
         return 0
         """;
 
+    /// <summary>The reservation was right: the account and pair start again, the address keeps one failure fewer.</summary>
     private const string Succeeded = """
-        redis.call('DEL', KEYS[1], KEYS[2], KEYS[3])
-        redis.call('SET', KEYS[4], '1', 'PX', ARGV[1])
+        redis.call('DEL', KEYS[1], KEYS[2], KEYS[3], KEYS[4])
+        if tonumber(redis.call('GET', KEYS[5]) or '0') > 0 then redis.call('DECR', KEYS[5]) end
+        redis.call('SET', KEYS[6], '1', 'PX', ARGV[1])
         return 0
         """;
 
@@ -82,25 +85,23 @@ internal sealed class RedisAttemptLimiter(IConfiguration configuration, AuthSett
     {
         var keys = Keys(normalizedEmail, address);
         var wait = (long)await RunAsync(Begin,
-            [keys.AddressAttempts, keys.AddressFailures, keys.PairBlock, keys.AccountWait, keys.Known],
-            [limits.AttemptsPerMinute, limits.FailuresPerHour, Ms(limits.AttemptWindow)]);
+            [keys.AddressAttempts, keys.AddressFailures, keys.PairBlock, keys.AccountWait, keys.Known,
+             keys.PairFailures, keys.AccountFailures],
+            [limits.AttemptsPerMinute, limits.FailuresPerHour, Ms(limits.AttemptWindow), Ms(limits.FailureWindow),
+             limits.PairFailures, Ms(limits.PairBlock), Ms(limits.AccountMemory),
+             limits.AccountFreeFailures, Ms(limits.AccountFirstWait), Ms(limits.AccountMaxWait)]);
         return new AttemptDecision(TimeSpan.FromMilliseconds(wait));
     }
 
-    public Task FailedAsync(string normalizedEmail, string address, CancellationToken cancellationToken)
-    {
-        var keys = Keys(normalizedEmail, address);
-        return RunAsync(Failed,
-            [keys.AddressFailures, keys.PairFailures, keys.PairBlock, keys.AccountFailures, keys.AccountWait],
-            [Ms(limits.FailureWindow), limits.PairFailures, Ms(limits.PairBlock), Ms(limits.AccountMemory),
-             limits.AccountFreeFailures, Ms(limits.AccountFirstWait), Ms(limits.AccountMaxWait)]);
-    }
+    /// <summary>Nothing left to count: <see cref="BeginAsync"/> reserved the attempt as a failure.</summary>
+    public Task FailedAsync(string normalizedEmail, string address, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
 
     public Task SucceededAsync(string normalizedEmail, string address, CancellationToken cancellationToken)
     {
         var keys = Keys(normalizedEmail, address);
         return RunAsync(Succeeded,
-            [keys.PairFailures, keys.AccountFailures, keys.AccountWait, keys.Known],
+            [keys.PairFailures, keys.PairBlock, keys.AccountFailures, keys.AccountWait, keys.AddressFailures, keys.Known],
             [Ms(limits.KnownAddressLifetime)]);
     }
 

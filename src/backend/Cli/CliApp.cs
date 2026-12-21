@@ -39,7 +39,8 @@ public sealed class CliApp
         TextWriter output,
         TextWriter error,
         CancellationToken cancellationToken,
-        IPasswordPrompt? prompt = null)
+        IPasswordPrompt? prompt = null,
+        Func<string?>? environmentPassword = null)
     {
         if (args.Any(arg => arg.StartsWith("--password", StringComparison.OrdinalIgnoreCase)
             || arg.StartsWith("--pass", StringComparison.OrdinalIgnoreCase)))
@@ -56,7 +57,14 @@ public sealed class CliApp
                 case ["user", "set-password", "--org", var org, "--email", var email]
                     when Guid.TryParse(org, out var organizationId):
                     return await SetPasswordAsync(
-                        organizationId, email, configuration, prompt ?? new ConsolePrompt(), output, error, cancellationToken);
+                        organizationId,
+                        email,
+                        configuration,
+                        environmentPassword ?? (() => Environment.GetEnvironmentVariable(PasswordSetting)),
+                        prompt ?? new ConsolePrompt(),
+                        output,
+                        error,
+                        cancellationToken);
                 case ["migrate"]:
                     await Migrator.MigrateAsync(
                         configuration.GetRequiredConnectionString(
@@ -155,12 +163,14 @@ public sealed class CliApp
         Guid organizationId,
         string email,
         IConfiguration configuration,
+        Func<string?> environmentPassword,
         IPasswordPrompt prompt,
         TextWriter output,
         TextWriter error,
         CancellationToken cancellationToken)
     {
-        var password = configuration[PasswordSetting] is { Length: > 0 } fromEnvironment
+        // The process environment only: configuration also reads user-secrets, a file (review 0002, L-3).
+        var password = environmentPassword() is { Length: > 0 } fromEnvironment
             ? fromEnvironment
             : prompt.Ask();
         if (password is null)

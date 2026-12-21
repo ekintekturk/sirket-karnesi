@@ -69,6 +69,30 @@ describe('session', () => {
     expect(session.token()).not.toBe(other.token());
   });
 
+  it('review M-1: sign-out waits for a renewal another tab has in flight', async () => {
+    const order: string[] = [];
+    server.use(
+      http.post('*/api/auth/refresh', async () => {
+        order.push('renewal starts');
+        await delay(30);
+        order.push('renewal ends');
+        return HttpResponse.json({ accessToken: 'yeni', expiresAt: '2026-12-21T00:00:00Z' });
+      }),
+      http.post('*/api/auth/sign-out', () => {
+        order.push('sign-out');
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    vi.stubGlobal('navigator', { ...navigator, locks: webLocks() });
+    vi.resetModules();
+    const other = (await import('../session')).session;
+
+    const renewing = other.renew();
+    await session.signOut();
+    await renewing;
+    expect(order).toEqual(['renewal starts', 'renewal ends', 'sign-out']);
+  });
+
   it('shares one renewal among the requests of a tab', async () => {
     const state = renewalService();
     const results = await Promise.all([session.renew(), session.renew(), session.renew()]);

@@ -85,13 +85,16 @@ export const session = {
     return { kind: 'unavailable' };
   },
 
-  async signOut(): Promise<void> {
+  /** Under the same lock as renewal: no renewal of another tab can hand out a credential meanwhile. */
+  signOut(): Promise<void> {
     accessToken = null;
-    try {
-      await api.POST('/api/auth/sign-out');
-    } catch {
-      // The local session is gone either way; the server revokes when it is reachable.
-    }
+    return exclusively(async () => {
+      try {
+        await api.POST('/api/auth/sign-out');
+      } catch {
+        // The local session is gone either way; the server revokes when it is reachable.
+      }
+    });
   },
 
   /** Called when a renewal is refused while the application is open. */

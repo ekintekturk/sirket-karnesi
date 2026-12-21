@@ -34,6 +34,11 @@ internal sealed class IdentityStore(AppDbContext db) : IIdentityStore
             .Where(s => s.Id == sessionId && s.UsedAt == null && s.RevokedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.UsedAt, now), cancellationToken) == 1;
 
+    /// <summary>A transaction-scoped advisory lock: released at commit or rollback, never left behind.</summary>
+    public Task LockFamilyAsync(Guid familyId, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({familyId.ToString()}, 2))", cancellationToken);
+
     public Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken) =>
         db.SignInSessions
             .Where(s => s.FamilyId == familyId && s.RevokedAt == null)

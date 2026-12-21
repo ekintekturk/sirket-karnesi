@@ -68,6 +68,12 @@ public interface IIdentityStore
     /// <summary>Marks the session used unless it already is: false means a second use.</summary>
     Task<bool> TryUseSessionAsync(Guid sessionId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Holds the session family until the transaction ends: renewal, reuse and sign-out of one family run
+    /// one after another, so a revoke sees every successor (review 0002, M-1).
+    /// </summary>
+    Task LockFamilyAsync(Guid familyId, CancellationToken cancellationToken);
+
     Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken);
 
     Task SaveAsync(CancellationToken cancellationToken);

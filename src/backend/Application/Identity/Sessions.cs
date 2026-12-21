@@ -34,11 +34,14 @@ internal sealed class RenewSessionHandler(
         return await scope.ExecuteAsync(verified.TenantId, async ct =>
         {
             var now = time.GetUtcNow();
-            if (await store.FindSessionAsync(verified.Hash, ct) is not { } session)
+            if (await store.FindSessionAsync(verified.Hash, ct) is not { FamilyId: var familyId })
             {
                 return Result<RenewOutcome>.Success(Refused);
             }
 
+            // Read again under the family's lock: a sign-out or another renewal may have just finished.
+            await store.LockFamilyAsync(familyId, ct);
+            var session = (await store.FindSessionAsync(verified.Hash, ct))!;
             if (session.UsedAt is not null)
             {
                 await ReuseAsync(session.FamilyId, session.UserId, verified.TenantId, request.Address, now, ct);
@@ -54,7 +57,6 @@ internal sealed class RenewSessionHandler(
             var next = session.Renew(credential.Hash, now);
             if (!await store.TryUseSessionAsync(session.Id, now, ct))
             {
-                await ReuseAsync(session.FamilyId, session.UserId, verified.TenantId, request.Address, now, ct);
                 return Result<RenewOutcome>.Success(Refused);
             }
 
@@ -91,6 +93,7 @@ internal sealed class SignOutHandler(
                 return Result<bool>.Success(false);
             }
 
+            await store.LockFamilyAsync(session.FamilyId, ct);
             await store.RevokeFamilyAsync(session.FamilyId, time.GetUtcNow(), ct);
             events.Record(SecurityEvent.SignedOut, session.UserId, verified.TenantId, request.Address);
             return Result<bool>.Success(true);
