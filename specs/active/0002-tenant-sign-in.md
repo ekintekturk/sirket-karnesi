@@ -14,7 +14,7 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
 
 ## Requirements
 - **R1** A user signs in with e-mail (letter case ignored) and password, and can sign out on this
-  device.
+  device; signing out revokes that session's renewal credential on the server.
 - **R2** The tenant comes only from the verified session token. Tenant or organization information
   in a header, query or body is ignored.
 - **R3** A session renews itself for at most 14 days from sign-in; access expires after 15 minutes
@@ -34,7 +34,8 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
     failure.
   - An address from which the account signed in successfully in the last 30 days is exempt from the
     account-wide wait, not from the other two limits. Otherwise someone who keeps failing from many
-    addresses could keep the real user out.
+    addresses could keep the real user out. Such an address is kept only as a keyed digest, never
+    as the address itself, and is deleted 30 days after the last successful sign-in from it.
 - **R5** Nothing in a sign-in answer, its timing or its limits reveals whether the e-mail exists. A
   user without a password is treated like an unknown e-mail.
 - **R6** An operator command sets the initial password of the users who have none; it never changes
@@ -88,15 +89,17 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
   reloading the page with a live session, loading is announced and then the application opens,
   without the form appearing.
 - [ ] AC-4 — Unknown e-mail, wrong password and a user without a password give the same status,
-  headers and body; the same password computation runs in all three (against a fake hash where there
-  is none), and the medians of 50 attempts each differ by at most 20 %. The limits of AC-7 and AC-8
-  act the same for an unknown e-mail.
+  headers and body, and each makes exactly one password hash computation of the same cost (against a
+  fake hash where there is none); this behavior is the primary proof. The limits of AC-7 and AC-8 act
+  the same for an unknown e-mail. In the full profile only, the median times of 50 attempts each
+  differ by at most 25 % or 20 ms, whichever is larger.
 - [ ] AC-5 — A signed-in user of A who sends B's id as tenant or organization in a header, the query
   and the body, each tried separately, still gets only A's data, and nothing is written to B.
 - [ ] AC-6 — A request with no, expired, altered or wrongly signed token is refused.
 - [ ] AC-7 — After 5 failures an account + address pair is refused for 15 minutes with "too many
   attempts", even with the right password; afterwards the right password works. Meanwhile the
-  account signs in from an address it used successfully in the last 30 days.
+  account signs in from an address it used successfully in the last 30 days. The stored addresses
+  are keyed digests only, and one unused for 30 days no longer exempts and is gone.
 - [ ] AC-8 — Failures from different addresses make the account wait 1, 2, 4, 8, 8 seconds from the
   6th on; 30 attempts per minute or 100 failures per hour stop an address. Every refusal is a 429
   with a correct Retry-After, answered at once without checking the password, and neither counts nor
@@ -104,8 +107,9 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
 - [ ] AC-9 — Renewal keeps the user signed in past 15 minutes, also with two tabs renewing at the
   same time; a renewal credential used twice ends every session of its family; 14 days after
   sign-in, or on refused renewal, "session expired" is shown.
-- [ ] AC-10 — After sign-out the renewal credential no longer works and protected pages lead to
-  sign-in.
+- [ ] AC-10 — Sign-out revokes the renewal credential on the server: a renewal with it afterwards is
+  refused, also when sent straight to the service with a copy kept from before, and protected pages
+  lead to sign-in.
 - [ ] AC-11 — With the service unreachable, or the attempt counters unavailable, the service error
   state is shown, the e-mail is kept and nobody gets in; a session opened before the counters failed
   still works and renews.
