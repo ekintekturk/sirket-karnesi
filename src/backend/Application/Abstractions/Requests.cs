@@ -1,4 +1,5 @@
 using SirketKarnesi.Domain.Common;
+using SirketKarnesi.Domain.Tenancy;
 
 namespace SirketKarnesi.Application.Abstractions;
 
@@ -12,6 +13,16 @@ public interface ITenantlessRequest;
 public interface IOperatorRequest
 {
     Guid TenantId { get; }
+}
+
+/// <summary>
+/// The roles that may run a tenant request (docs/domain.md, RBAC matrix). A tenant request without
+/// it is refused for everyone: default deny (docs/security.md).
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class AllowedRolesAttribute(params Role[] roles) : Attribute
+{
+    public IReadOnlyList<Role> Roles { get; } = roles;
 }
 
 public interface IRequestHandler<in TRequest, TResponse>

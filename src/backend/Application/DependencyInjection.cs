@@ -10,12 +10,14 @@ namespace SirketKarnesi.Application;
 
 public static class DependencyInjection
 {
-    /// <summary>Order is the contract: validation, (authorization: spec 0002), tenant, telemetry.</summary>
+    /// <summary>Order is the contract: validation, authorization, tenant, telemetry.</summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IDispatcher, Dispatcher>();
         services.TryAddScoped<ICallerTenant, NoCallerTenant>();
+        services.TryAddScoped<ICallerIdentity, NoCallerTenant>();
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+        services.AddScoped(typeof(IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(TenantBehavior<,>));
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(TelemetryBehavior<,>));
         services.AddScoped<IRequestHandler<GetSystemStatusQuery, SystemStatusResult>, GetSystemStatusHandler>();

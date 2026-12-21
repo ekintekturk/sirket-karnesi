@@ -148,6 +148,18 @@ public sealed class DependencyRuleTests
         return found;
     }
 
+    /// <summary>Default deny (docs/security.md): a tenant request names its roles, or nobody may run it.</summary>
+    [Fact]
+    public void Every_tenant_request_names_the_roles_that_may_run_it() =>
+        Projects["Application"].GetTypes()
+            .Where(type => !type.IsAbstract && type.GetInterfaces().Any(i =>
+                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>)))
+            .Where(type => !typeof(ITenantlessRequest).IsAssignableFrom(type)
+                && !typeof(IOperatorRequest).IsAssignableFrom(type)
+                && type.GetCustomAttributes(typeof(AllowedRolesAttribute), false).Length == 0)
+            .Select(type => type.FullName)
+            .ShouldBeEmpty();
+
     [Fact]
     public void Tenant_filters_are_never_switched_off_in_production_code() =>
         Directory.EnumerateFiles(Repository.Path("src/backend"), "*.cs", SearchOption.AllDirectories)
