@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppShell } from './AppShell';
 import './app.css';
+import { AuthGate } from './auth/AuthGate';
 import { SystemStatus } from './SystemStatus';
 
 const root = document.getElementById('root');
@@ -12,8 +13,12 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <AppShell>
-      <SystemStatus />
-    </AppShell>
+    <AuthGate>
+      {(signOut) => (
+        <AppShell onSignOut={signOut}>
+          <SystemStatus />
+        </AppShell>
+      )}
+    </AuthGate>
   </StrictMode>,
 );

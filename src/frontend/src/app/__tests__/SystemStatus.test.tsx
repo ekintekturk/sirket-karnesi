@@ -16,7 +16,7 @@ afterAll(() => server.close());
 
 function renderPage() {
   render(
-    <AppShell>
+    <AppShell onSignOut={() => undefined}>
       <SystemStatus />
     </AppShell>,
   );
