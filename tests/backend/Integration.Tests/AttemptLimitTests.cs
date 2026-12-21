@@ -137,7 +137,9 @@ public sealed class AttemptLimitTests(DatabaseFixture database)
     [MemberData(nameof(Refusers))]
     public async Task A_refused_attempt_neither_counts_nor_extends_the_wait(string limit)
     {
-        var window = TimeSpan.FromSeconds(3);
+        // The limiter keeps its windows as Redis key lifetimes, which a fake clock cannot move; the window
+        // is long enough that two admitted attempts and four refusals 0.5 s apart fit with seconds to spare.
+        var window = TimeSpan.FromSeconds(6);
         var limits = limit switch
         {
             "pair block" => new AttemptLimits { PairFailures = 2, PairBlock = window },
