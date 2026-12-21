@@ -43,7 +43,10 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
 - **R6** An operator command sets the initial password of the users who have none; it never changes
   an existing password. It asks for the password without showing it, or reads it from an
   environment variable; never from an argument or the organization file. 12 to 128 characters, no
-  rules about character kinds.
+  rules about character kinds. A password holding a control character (a line end such as the CR a
+  Windows `.env` carries, a tab, a null) is refused with a plain message: input validation, since no
+  form field can carry it and the password is never changed afterwards — not a character-kind rule
+  (VERIFY round 1, L-2 — Ekin Ilgın Tektürk, 2026-12-21).
 - **R7** Finding a user before the tenant is known is the only exception to the isolation of 0001:
   by exact e-mail, at most one user, returning only the user id, the organization id and the
   password hash, and usable by sign-in only.
@@ -117,7 +120,7 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
   still works and renews.
 - [ ] AC-12 — The operator command sets passwords entered without echo or read from environment
   variables. It refuses a password as an argument or in the organization file, a length outside
-  12–128, and a missing one when nobody can be asked, naming the setting and never the value; then
+  12–128, one holding a control character, and a missing one when nobody can be asked, naming the setting and never the value; then
   nothing is written. An existing password stays unchanged.
 - [ ] AC-13 — The exception of R7 returns nothing but its three values for one exact e-mail; a list,
   a pattern or another column is not available to the application account, and use of it outside
