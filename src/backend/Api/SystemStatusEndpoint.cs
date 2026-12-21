@@ -11,6 +11,7 @@ internal static class SystemStatusEndpoint
     public static void MapSystemStatus(this IEndpointRouteBuilder routes) =>
         routes.MapGet("/api/system/status", GetAsync)
             .WithName("GetSystemStatus")
+            .AllowAnonymous()
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
     private static async Task<Results<Ok<SystemStatusResponse>, ProblemHttpResult>> GetAsync(

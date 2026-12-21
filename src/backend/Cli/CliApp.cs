@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using SirketKarnesi.Application;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.Identity;
 using SirketKarnesi.Application.Tenancy;
 using SirketKarnesi.Domain.Tenancy;
 using SirketKarnesi.Infrastructure;
@@ -18,7 +19,13 @@ public sealed class CliApp
     private const string Usage = """
         usage: cli migrate                    apply database migrations (ConnectionStrings:Migrator)
                cli org create --file <json>   create an organization with its users (ConnectionStrings:Runtime)
+               cli user set-password --org <id> --email <e-mail>
+                                              set a user's first password: asked without echo, or read
+                                              from the environment variable INITIAL_PASSWORD
         """;
+
+    /// <summary>Never an argument or a file: those end up in shell history and process lists (spec 0002, R6).</summary>
+    public const string PasswordSetting = "INITIAL_PASSWORD";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -31,12 +38,25 @@ public sealed class CliApp
         IConfiguration configuration,
         TextWriter output,
         TextWriter error,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IPasswordPrompt? prompt = null)
     {
+        if (args.Any(arg => arg.StartsWith("--password", StringComparison.OrdinalIgnoreCase)
+            || arg.StartsWith("--pass", StringComparison.OrdinalIgnoreCase)))
+        {
+            await error.WriteLineAsync(
+                $"A password is never given as an argument: it is asked for, or read from {PasswordSetting}.");
+            return 2;
+        }
+
         try
         {
             switch (args)
             {
+                case ["user", "set-password", "--org", var org, "--email", var email]
+                    when Guid.TryParse(org, out var organizationId):
+                    return await SetPasswordAsync(
+                        organizationId, email, configuration, prompt ?? new ConsolePrompt(), output, error, cancellationToken);
                 case ["migrate"]:
                     await Migrator.MigrateAsync(
                         configuration.GetRequiredConnectionString(
@@ -94,9 +114,15 @@ public sealed class CliApp
             throw new FileNotFoundException();
         }
 
-        await using var stream = File.OpenRead(path);
-        var file = await JsonSerializer.DeserializeAsync<OrganizationFile>(stream, Json, cancellationToken)
-            ?? throw new JsonException();
+        var content = await File.ReadAllBytesAsync(path, cancellationToken);
+        if (HoldsPassword(content))
+        {
+            await error.WriteLineAsync(
+                $"Passwords are never read from the organization file: use 'user set-password' ({PasswordSetting} or the prompt).");
+            return 1;
+        }
+
+        var file = JsonSerializer.Deserialize<OrganizationFile>(content, Json) ?? throw new JsonException();
         if (file.Users.Any(user => user is null))
         {
             throw new JsonException();
@@ -123,6 +149,65 @@ public sealed class CliApp
             ? "Organization created."
             : "Organization already exists; nothing changed.");
         return 0;
+    }
+
+    private static async Task<int> SetPasswordAsync(
+        Guid organizationId,
+        string email,
+        IConfiguration configuration,
+        IPasswordPrompt prompt,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken cancellationToken)
+    {
+        var password = configuration[PasswordSetting] is { Length: > 0 } fromEnvironment
+            ? fromEnvironment
+            : prompt.Ask();
+        if (password is null)
+        {
+            await error.WriteLineAsync(
+                $"Missing setting '{PasswordSetting}': set the environment variable, or run the command in a terminal to be asked.");
+            return 1;
+        }
+
+        var services = new ServiceCollection();
+        services.AddApplication().AddOperatorCommands().AddInfrastructure(configuration);
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        await using var scope = provider.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().SendAsync(
+            new SetInitialPasswordCommand(organizationId, email, password), cancellationToken);
+        if (!result.IsSuccess)
+        {
+            await error.WriteLineAsync(result.Error!.Message);
+            return 1;
+        }
+
+        await output.WriteLineAsync(result.Value.Set
+            ? "Password set."
+            : "The user already has a password; nothing changed.");
+        return 0;
+    }
+
+    /// <summary>Any property named like a password, anywhere in the file.</summary>
+    private static bool HoldsPassword(byte[] content)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(content);
+            return Holds(document.RootElement);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        static bool Holds(JsonElement element) => element.ValueKind switch
+        {
+            JsonValueKind.Object => element.EnumerateObject().Any(p =>
+                p.Name.Contains("password", StringComparison.OrdinalIgnoreCase) || Holds(p.Value)),
+            JsonValueKind.Array => element.EnumerateArray().Any(Holds),
+            _ => false,
+        };
     }
 
     private sealed record OrganizationFile(
