@@ -36,6 +36,8 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
     account-wide wait, not from the other two limits. Otherwise someone who keeps failing from many
     addresses could keep the real user out. Such an address is kept only as a keyed digest, never
     as the address itself, and is deleted 30 days after the last successful sign-in from it.
+- **R4a** The address the limits use is the connecting address, or the forwarded one only when a
+  configured, known proxy forwarded it; anything a client claims is ignored.
 - **R5** Nothing in a sign-in answer, its timing or its limits reveals whether the e-mail exists. A
   user without a password is treated like an unknown e-mail.
 - **R6** An operator command sets the initial password of the users who have none; it never changes
@@ -120,6 +122,10 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
 - [ ] AC-13 — The exception of R7 returns nothing but its three values for one exact e-mail; a list,
   a pattern or another column is not available to the application account, and use of it outside
   sign-in turns the check red.
+- [ ] AC-15 — A client that sends its own X-Forwarded-For, with a changing or forged value, is still
+  counted as its real address: it cannot exceed the address limit of AC-8 or escape a pair block of
+  AC-7. A value forwarded by a configured known proxy is used; the same header from any other sender
+  is not.
 - [ ] AC-14 — Each event of R8 is recorded with its fields. No password, token, e-mail or plain
   address appears in logs or traces, on success or on failure.
 
