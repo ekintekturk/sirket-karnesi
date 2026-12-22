@@ -31,7 +31,7 @@ public sealed class SecurityEventTests(DatabaseFixture database)
         await using var api = new TestApi(database, services => services.AddSingleton<ILoggerProvider>(logs));
         const string peer = "203.0.113.99";
         using var client = api.Client(peer);
-        var secrets = new List<string> { DatabaseFixture.Password, "yanlis-parola-1234", tenant.Email, peer };
+        var secrets = new List<string> { DatabaseFixture.Password, "yanlis-parola-1234", tenant.Email, peer }; // gitleaks:allow — made-up test values
 
         (await client.SignInAsync(tenant.Email, "yanlis-parola-1234")).Dispose();
         using var signedIn = await client.SignInAsync(tenant.Email, DatabaseFixture.Password);

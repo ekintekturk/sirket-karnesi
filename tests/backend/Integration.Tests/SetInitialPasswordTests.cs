@@ -9,7 +9,7 @@ namespace SirketKarnesi.Integration.Tests;
 /// <summary>Spec 0002, AC-12: the operator command for first passwords, called as the console calls it.</summary>
 public sealed class SetInitialPasswordTests(DatabaseFixture database) : IDisposable
 {
-    private const string Secret = "ilk-parola-uzun-123";
+    private const string Secret = "ilk-parola-uzun-123"; // gitleaks:allow — a made-up test password
     private readonly DirectoryInfo _files = Directory.CreateTempSubdirectory("sirket-karnesi-");
 
     public void Dispose() => _files.Delete(recursive: true);
