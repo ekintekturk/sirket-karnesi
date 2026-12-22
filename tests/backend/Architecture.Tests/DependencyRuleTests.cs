@@ -148,6 +148,18 @@ public sealed class DependencyRuleTests
         return found;
     }
 
+    /// <summary>Default deny (docs/security.md): a tenant request names its roles, or nobody may run it.</summary>
+    [Fact]
+    public void Every_tenant_request_names_the_roles_that_may_run_it() =>
+        Projects["Application"].GetTypes()
+            .Where(type => !type.IsAbstract && type.GetInterfaces().Any(i =>
+                i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IRequest<>)))
+            .Where(type => !typeof(ITenantlessRequest).IsAssignableFrom(type)
+                && !typeof(IOperatorRequest).IsAssignableFrom(type)
+                && type.GetCustomAttributes(typeof(AllowedRolesAttribute), false).Length == 0)
+            .Select(type => type.FullName)
+            .ShouldBeEmpty();
+
     [Fact]
     public void Tenant_filters_are_never_switched_off_in_production_code() =>
         Directory.EnumerateFiles(Repository.Path("src/backend"), "*.cs", SearchOption.AllDirectories)
@@ -173,8 +185,54 @@ public sealed class DependencyRuleTests
                 "DatabaseProbe.cs", // SELECT 1, no tenant data
                 "DependencyInjection.cs", // builds the data source for EF Core
                 "OrganizationStore.cs", // recognizes unique violations
+                "SignInLookup.cs", // the sign-in exception: a database function, no tenant (ADR 0002)
                 "Telemetry.cs", // spans
             ]);
+
+    /// <summary>Spec 0002, R7 and AC-13: the exception to isolation is used by sign-in and nothing else.</summary>
+    [Fact]
+    public void Only_sign_in_uses_the_lookup_before_the_tenant_is_known()
+    {
+        Loaded.Types
+            .Where(type => type.Dependencies.Any(d => d.Target.FullName == "SirketKarnesi.Application.Identity.ISignInLookup"))
+            .Select(type => type.FullName)
+            .Where(name => !name.StartsWith("SirketKarnesi.Infrastructure.DependencyInjection", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ShouldBeSubsetOf([
+                "SirketKarnesi.Application.Identity.SignInHandler",
+                "SirketKarnesi.Infrastructure.Identity.SignInLookup",
+            ]);
+
+        Directory.EnumerateFiles(Repository.Path("src/backend"), "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(file => File.ReadAllText(file).Contains("find_sign_in_identity", StringComparison.Ordinal))
+            .Select(file => Path.GetFileName(file)!)
+            .Where(name => !name.EndsWith(".Designer.cs", StringComparison.Ordinal))
+            .Select(name => name.EndsWith("_SignIn.cs", StringComparison.Ordinal) ? "<migration SignIn>" : name)
+            .Order(StringComparer.Ordinal)
+            .ShouldBe(["<migration SignIn>", "SignInLookup.cs"]);
+    }
+
+    /// <summary>
+    /// Only the tenant behavior opens a tenant scope, plus the Identity handlers that learn their tenant
+    /// from a verified credential (ADR 0002) and the Cli's operator commands.
+    /// </summary>
+    [Fact]
+    public void A_tenant_scope_is_opened_only_where_the_tenant_is_verified()
+    {
+        Loaded.Types
+            .Where(type => type.Namespace.FullName.StartsWith("SirketKarnesi.Application", StringComparison.Ordinal))
+            .Where(type => type.Dependencies.Any(d => d.Target.FullName == "SirketKarnesi.Application.Abstractions.ITenantScope"))
+            .Select(type => type.FullName.Split('`')[0])
+            .Distinct()
+            .ShouldBeSubsetOf([
+                "SirketKarnesi.Application.Pipeline.TenantBehavior",
+                "SirketKarnesi.Application.DependencyInjection",
+                "SirketKarnesi.Application.Identity.SignInHandler",
+                "SirketKarnesi.Application.Identity.RenewSessionHandler",
+                "SirketKarnesi.Application.Identity.SignOutHandler",
+            ]);
+    }
 
     [Fact]
     public void Operator_commands_are_registered_by_the_cli_only() =>

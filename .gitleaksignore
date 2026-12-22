@@ -1,0 +1,4 @@
+# Made-up test passwords flagged by generic-api-key in b632ffa (PR #3); the lines now carry
+# gitleaks:allow. Fingerprints only: nothing else is exempt (plan 0002, A-6).
+b632ffa07435da0c59f003246b53dfa153afe93d:tests/backend/Integration.Tests/SetInitialPasswordTests.cs:generic-api-key:12
+b632ffa07435da0c59f003246b53dfa153afe93d:tests/backend/Integration.Tests/SecurityEventTests.cs:generic-api-key:34

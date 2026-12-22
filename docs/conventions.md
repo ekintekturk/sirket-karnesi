@@ -66,6 +66,8 @@
 - T12 Windows checkouts lose LF and the executable bit — `.gitattributes` keeps LF; `git add --chmod=+x` for scripts — from bootstrap.
 - T13 Low test-profile rate limits mask production config — a configuration test reads the deployed `production`/`staging` files: rate limits and token lifetime enabled and within bounds (A05) — from bootstrap.
 - T14 `dotnet` CLI text is localised: set `DOTNET_CLI_UI_LANGUAGE=en` before parsing it — from spec 0001.
+- T15 A limiter whose check and count are split around slow work (a password hash) lets parallel requests through — reserve in the same atomic step that checks; test with requests sent at once — from spec 0002.
+- T16 A revoke under READ COMMITTED misses a row another transaction is inserting — take one lock per owner (`pg_advisory_xact_lock`) first in every writer, then read again — from spec 0002.
 
 ## Enforced by tooling
 - Compiler: nullable reference types on, warnings as errors.

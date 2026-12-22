@@ -14,6 +14,23 @@ export const strings = {
     targets: 'Hedefler',
     settings: 'Ayarlar',
   },
+  signIn: {
+    title: 'Giriş yap',
+    lead: 'Kurumunuzun karnesine erişmek için oturum açın.',
+    email: 'E-posta',
+    password: 'Parola',
+    submit: 'Giriş yap',
+    submitting: 'Giriş yapılıyor…',
+    noAccount: 'Hesabınız yoksa kurum yöneticinize başvurun.',
+    emailInvalid: 'Geçerli bir e-posta adresi girin.',
+    passwordMissing: 'Parolanızı girin.',
+    wrong: 'E-posta veya parola hatalı.',
+    throttled: 'Çok fazla başarısız deneme yapıldı. Lütfen bir süre sonra yeniden deneyin.',
+    unavailable: 'Şu an giriş yapılamıyor. Birkaç saniye sonra yeniden deneyin.',
+    expired: 'Oturumunuz sona erdi. Devam etmek için yeniden giriş yapın.',
+    restoring: 'Oturum kontrol ediliyor…',
+    signOut: 'Çıkış yap',
+  },
   status: {
     loading: { subtitle: 'Bağlantı kontrol ediliyor', title: 'Sistem durumu yükleniyor…' },
     ready: {

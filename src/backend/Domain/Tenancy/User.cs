@@ -38,5 +38,20 @@ public sealed class User
 
     public Role Role { get; private set; }
 
+    /// <summary>Null until the operator sets the initial password (spec 0002).</summary>
+    public string? PasswordHash { get; private set; }
+
+    /// <summary>Sets the first password. Replacing one is a different feature (reset), not this.</summary>
+    public void SetInitialPassword(string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        if (PasswordHash is not null)
+        {
+            throw new InvalidOperationException("The user already has a password.");
+        }
+
+        PasswordHash = passwordHash;
+    }
+
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 }

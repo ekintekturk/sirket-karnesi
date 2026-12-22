@@ -12,7 +12,7 @@ const upcoming = [
   { label: menu.settings, icon: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4' },
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -64,7 +64,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="sidebar-foot">{strings.version}</div>
       </div>
       <div className="page">
-        <header>{menu.scorecard}</header>
+        <header>
+          <span className="header-title">{menu.scorecard}</span>
+          <button type="button" className="secondary" onClick={onSignOut}>
+            {strings.signIn.signOut}
+          </button>
+        </header>
         <main id="icerik" tabIndex={-1}>
           {children}
         </main>

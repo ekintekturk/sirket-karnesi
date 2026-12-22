@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using Docker.DotNet.Models;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Configurations;
@@ -7,17 +8,19 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using SirketKarnesi.Application;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.Identity;
 using SirketKarnesi.Application.Tenancy;
 using SirketKarnesi.Domain.Common;
 using SirketKarnesi.Infrastructure;
 using SirketKarnesi.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
+using Testcontainers.Redis;
 using Xunit;
 
 namespace SirketKarnesi.Integration.Tests;
 
 /// <summary>
-/// One PostgreSQL per run, with the roles from deploy/postgres/init-roles.sh: the same file the
+/// One PostgreSQL and one Redis per run, with the roles from deploy/postgres/init-roles.sh: the same file the
 /// local environment uses, so the tests prove the real role setup.
 /// </summary>
 public sealed class DatabaseFixture : IAsyncLifetime
@@ -29,8 +32,14 @@ public sealed class DatabaseFixture : IAsyncLifetime
     private readonly string _migratorPassword = Guid.NewGuid().ToString("N");
     private readonly string _runtimePassword = Guid.NewGuid().ToString("N");
     private readonly PostgreSqlContainer _container;
+    private readonly RedisContainer _redis;
 
-    public DatabaseFixture() =>
+    public DatabaseFixture()
+    {
+        _redis = new RedisBuilder("redis:8-alpine")
+            .WithLabel(Label, DateTimeOffset.FromUnixTimeSeconds(
+                TimeProvider.System.GetUtcNow().ToUnixTimeSeconds()).ToString("O", CultureInfo.InvariantCulture))
+            .Build();
         _container = new PostgreSqlBuilder("postgres:18-alpine")
             .WithDatabase(Database)
             .WithUsername("postgres")
@@ -43,6 +52,18 @@ public sealed class DatabaseFixture : IAsyncLifetime
             .WithLabel(Label, DateTimeOffset.FromUnixTimeSeconds(
                 TimeProvider.System.GetUtcNow().ToUnixTimeSeconds()).ToString("O", CultureInfo.InvariantCulture))
             .Build();
+    }
+
+    /// <summary>The sign-in secrets of this run: random, never written anywhere.</summary>
+    public string TokenKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    public string DigestKey { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+    public const string Origin = "http://localhost:8080";
+
+    public const string KnownProxy = "198.51.100.1";
+
+    public string RedisConnection => _redis.GetConnectionString();
 
     /// <summary>Superuser: sees every row. For arranging and for checking what really is stored.</summary>
     public string AdminConnection => _container.GetConnectionString();
@@ -54,22 +75,51 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await RemoveLeftoversAsync();
-        await _container.StartAsync();
+        await Task.WhenAll(_container.StartAsync(), _redis.StartAsync());
         await Migrator.MigrateAsync(MigratorConnection, CancellationToken.None);
     }
 
-    public ValueTask DisposeAsync() => _container.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _redis.DisposeAsync();
+        await _container.DisposeAsync();
+    }
+
+    public Task PauseRedisAsync() => _redis.PauseAsync();
+
+    public Task UnpauseRedisAsync() => _redis.UnpauseAsync();
+
+    /// <summary>Every key the attempt limits stored, read from Redis itself.</summary>
+    public async Task<List<(string Key, long MillisecondsLeft)>> RedisKeysAsync()
+    {
+        var keys = await _redis.ExecScriptAsync(
+            "local out = {} for _, k in ipairs(redis.call('KEYS', 'sk:*')) do table.insert(out, k .. ' ' .. redis.call('PTTL', k)) end return out");
+        return [.. keys.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim().Split(' '))
+            .Where(parts => parts.Length == 2)
+            .Select(parts => (parts[0], long.Parse(parts[1], CultureInfo.InvariantCulture)))];
+    }
+
+    /// <summary>All settings of the services, sign-in included.</summary>
+    public Dictionary<string, string?> Settings(string? runtimeConnection = null) => new()
+    {
+        ["ConnectionStrings:Runtime"] = runtimeConnection ?? RuntimeConnection,
+        ["ConnectionStrings:Redis"] = RedisConnection,
+        ["Auth:TokenKey"] = TokenKey,
+        ["Auth:DigestKey"] = DigestKey,
+        ["Auth:AllowedOrigins"] = Origin,
+        ["Auth:KnownProxies"] = KnownProxy,
+    };
 
     public Task PauseAsync() => _container.PauseAsync();
 
     public Task UnpauseAsync() => _container.UnpauseAsync();
 
     public IConfiguration Configuration(string? runtimeConnection = null) =>
-        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:Runtime"] = runtimeConnection ?? RuntimeConnection,
-            ["ConnectionStrings:Migrator"] = MigratorConnection,
-        }).Build();
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(Settings(runtimeConnection))
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Migrator"] = MigratorConnection })
+            .Build();
 
     /// <summary>The real application services against this database.</summary>
     public ServiceProvider Services(string? runtimeConnection = null) =>
@@ -89,6 +139,19 @@ public sealed class DatabaseFixture : IAsyncLifetime
             new CreateOrganizationCommand(
                 tenant.Id, name, "Europe/Istanbul", [new NewUser($"{name} user", tenant.Email, "Owner")]));
         return result.IsSuccess ? tenant : throw new InvalidOperationException(result.Error!.Message);
+    }
+
+    public const string Password = "doğru-parola-1234";
+
+    /// <summary>An organization with one owner who has <see cref="Password"/>, set by the operator command.</summary>
+    public async Task<TestTenant> CreateSignedUpTenantAsync(string name)
+    {
+        var tenant = await CreateTenantAsync(name);
+        await using var services = Services();
+        await using var scope = services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().SendAsync(
+            new SetInitialPasswordCommand(tenant.Id, tenant.Email, Password));
+        return result is { IsSuccess: true, Value.Set: true } ? tenant : throw new InvalidOperationException("No password set.");
     }
 
     /// <summary>Runs work through the application's tenant scope and database context.</summary>
@@ -141,7 +204,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public async Task<string> SnapshotAsync(Guid tenantId) => string.Join("\n", await AdminQueryAsync(
         """
         SELECT o::text FROM organizations o WHERE o.id = $1
-        UNION ALL SELECT u::text FROM users u WHERE u.tenant_id = $1 ORDER BY 1
+        UNION ALL SELECT u::text FROM users u WHERE u.tenant_id = $1
+        UNION ALL SELECT s::text FROM sign_in_sessions s WHERE s.tenant_id = $1 ORDER BY 1
         """, tenantId));
 
     private string ConnectionFor(string user, string password) =>

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Domain.Common;
+using SirketKarnesi.Domain.Tenancy;
 using Xunit;
 
 namespace SirketKarnesi.Application.Tests;
@@ -50,6 +51,7 @@ public sealed class PipelineTests
         return services.BuildServiceProvider().GetRequiredService<IDispatcher>();
     }
 
+    [AllowedRoles(Role.Owner, Role.Sales, Role.Finance, Role.Viewer)]
     private sealed record TenantQuery(string Text) : IRequest<string>;
 
     private sealed class TenantQueryValidator : AbstractValidator<TenantQuery>

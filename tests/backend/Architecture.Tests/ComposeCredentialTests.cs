@@ -17,7 +17,7 @@ public sealed partial class ComposeCredentialTests
     {
         ["postgres"] = (["POSTGRES_PASSWORD", "APP_MIGRATOR_PASSWORD", "APP_RUNTIME_PASSWORD"], null),
         ["migrate"] = (["APP_MIGRATOR_PASSWORD"], "app_migrator"),
-        ["api"] = (["APP_RUNTIME_PASSWORD"], "app_runtime"),
+        ["api"] = (["APP_RUNTIME_PASSWORD", "AUTH_TOKEN_KEY", "AUTH_DIGEST_KEY"], "app_runtime"),
         ["cli"] = (["APP_RUNTIME_PASSWORD"], "app_runtime"),
     };
 
@@ -78,8 +78,9 @@ public sealed partial class ComposeCredentialTests
 
         var roles = Repository.Read("deploy/postgres/init-roles.sh").Split('\n')
             .Where(line => line.StartsWith("CREATE ROLE", StringComparison.Ordinal)).ToList();
-        roles.Count.ShouldBe(2);
+        roles.Count.ShouldBe(3);
         roles.ShouldAllBe(line => line.Contains("NOSUPERUSER") && line.Contains("NOBYPASSRLS"));
+        roles.Single(line => line.Contains("app_sign_in_lookup")).ShouldContain(" NOLOGIN ");
     }
 
     [Theory]

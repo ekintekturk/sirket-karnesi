@@ -1,10 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.Identity;
 using SirketKarnesi.Application.SystemStatus;
 using SirketKarnesi.Application.Tenancy;
+using SirketKarnesi.Infrastructure.Identity;
 using SirketKarnesi.Infrastructure.Persistence;
 
 namespace SirketKarnesi.Infrastructure;
@@ -28,6 +31,16 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(provider.GetRequiredService<TenantGuardInterceptor>()));
         services.AddScoped<IOrganizationStore, OrganizationStore>();
+        services.AddSingleton<ISignInLookup, SignInLookup>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton(new AuthSettings(configuration));
+        services.TryAddSingleton(new AttemptLimits());
+        services.AddSingleton<ITokenIssuer, TokenIssuer>();
+        services.AddSingleton<IPasswordHasher, PasswordVerifier>();
+        services.AddSingleton<IAttemptLimiter, RedisAttemptLimiter>();
+        services.AddSingleton<ISecurityEvents, SecurityEvents>();
+        services.AddLogging();
+        services.AddScoped<IIdentityStore, IdentityStore>();
         services.AddSingleton<IDatabaseProbe>(_ => new DatabaseProbe(
             configuration.GetRequiredConnectionString(RuntimeConnection)));
         return services;

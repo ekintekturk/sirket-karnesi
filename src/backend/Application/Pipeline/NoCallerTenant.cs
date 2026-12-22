@@ -1,9 +1,14 @@
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Domain.Tenancy;
 
 namespace SirketKarnesi.Application.Pipeline;
 
-/// <summary>Until sign-in exists (spec 0002) no caller has a tenant, so tenant requests fail.</summary>
-internal sealed class NoCallerTenant : ICallerTenant
+/// <summary>Outside a signed-in request (operator commands, tests) there is no caller.</summary>
+internal sealed class NoCallerTenant : ICallerTenant, ICallerIdentity
 {
     public Guid? TenantId => null;
+
+    public Guid? UserId => null;
+
+    public Role? Role => null;
 }

@@ -33,9 +33,17 @@ services:
     build: { context: ., dockerfile: src/backend/Dockerfile, target: api }
     environment:
       ConnectionStrings__Runtime: Host=postgres;Database=sirket_karnesi;GSS Encryption Mode=Disable;Username=app_runtime;Password=${APP_RUNTIME_PASSWORD:?see .env.example}
+      ConnectionStrings__Redis: redis:6379
+      Auth__TokenKey: ${AUTH_TOKEN_KEY:?see .env.example}
+      Auth__DigestKey: ${AUTH_DIGEST_KEY:?see .env.example}
+      # The page's own address; sign-in, renewal and sign-out from any other origin are refused.
+      Auth__AllowedOrigins: http://localhost:8080
+      # Only the web proxy may name the client address (spec 0002, R4a): its fixed address below.
+      Auth__KnownProxies: 172.30.80.10
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4317
     depends_on:
       migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
 
   public-api:
     build: { context: ., dockerfile: src/backend/Dockerfile, target: public-api }
@@ -47,8 +55,10 @@ services:
     build: src/frontend
     ports: ["127.0.0.1:8080:80"]
     depends_on: [api]
+    networks:
+      default: { ipv4_address: 172.30.80.10 }
 
-  # Operator commands: docker compose run --rm cli org create --file organization.json
+  # Operator commands (README.md): docker compose run --rm --build cli org create --file organization.json
   cli:
     build: { context: ., dockerfile: src/backend/Dockerfile, target: cli }
     profiles: [tools]
@@ -60,7 +70,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
-  # Started but unused until a feature needs it (spec 0001).
+  # Attempt limits of sign-in (spec 0002); nothing in it outlives a restart that matters.
   redis:
     image: redis:8-alpine
 
@@ -68,6 +78,12 @@ services:
   otel-lgtm:
     image: grafana/otel-lgtm:0.44.0
     ports: ["127.0.0.1:3000:3000"]
+
+# A fixed subnet, so the web proxy has a fixed address the API can trust.
+networks:
+  default:
+    ipam:
+      config: [{ subnet: 172.30.80.0/24 }]
 
 volumes:
   postgres:

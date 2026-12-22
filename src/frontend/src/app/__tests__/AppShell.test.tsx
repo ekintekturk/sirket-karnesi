@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AppShell } from '../AppShell';
 
 function renderShell() {
-  render(<AppShell>içerik</AppShell>);
+  render(<AppShell onSignOut={() => undefined}>içerik</AppShell>);
   return within(screen.getByRole('navigation', { name: 'Ana menü' }));
 }
 

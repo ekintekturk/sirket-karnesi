@@ -1,4 +1,5 @@
 using SirketKarnesi.Domain.Common;
+using SirketKarnesi.Domain.Tenancy;
 
 namespace SirketKarnesi.Application.Abstractions;
 
@@ -6,6 +7,14 @@ namespace SirketKarnesi.Application.Abstractions;
 public interface ICallerTenant
 {
     Guid? TenantId { get; }
+}
+
+/// <summary>Who the verified caller is; nulls when there is none. Read from the same token as the tenant.</summary>
+public interface ICallerIdentity
+{
+    Guid? UserId { get; }
+
+    Role? Role { get; }
 }
 
 /// <summary>The tenant the current unit of work runs in; null outside a tenant scope.</summary>

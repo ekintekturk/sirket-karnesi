@@ -11,9 +11,20 @@ public sealed class IsolationCatalogTests(DatabaseFixture database)
     private const string NoTenantData = "'__EFMigrationsHistory'";
 
     /// <summary>
+    /// The sign-in exception (spec 0002, R7): one read policy on users for the lookup role only,
+    /// reached only through its function. Any other shape of it counts as an ordinary extra policy.
+    /// </summary>
+    private const string IsSignInLookup =
+        """
+        (c.relname = 'users' AND p.polname = 'sign_in_lookup' AND p.polcmd = 'r' AND p.polpermissive
+         AND p.polroles = ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'app_sign_in_lookup')]
+         AND pg_get_expr(p.polqual, p.polrelid) = 'true' AND p.polwithcheck IS NULL)
+        """;
+
+    /// <summary>
     /// A table passes only with exactly one policy, for every command and every role, whose two
     /// clauses are our expression and nothing else. Policies are combined with OR, so a second one
-    /// could only open a gap.
+    /// could only open a gap; the sign-in exception above is the one allowed addition.
     /// </summary>
     private const string TablesWithoutIsolation =
         $"""
@@ -28,7 +39,7 @@ public sealed class IsolationCatalogTests(DatabaseFixture database)
           AND c.relname NOT IN ({NoTenantData})
           AND NOT (
             c.relrowsecurity AND c.relforcerowsecurity
-            AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid) = 1
+            AND (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid AND NOT {IsSignInLookup}) = 1
             AND EXISTS (
               SELECT 1 FROM pg_policy p
               WHERE p.polrelid = c.oid AND p.polcmd = '*' AND p.polroles = ARRAY[0]::oid[]
@@ -46,6 +57,14 @@ public sealed class IsolationCatalogTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task The_sign_in_exception_exists_once_on_users_only() =>
+        (await database.AdminQueryAsync(
+            """
+            SELECT c.relname::text FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+            WHERE p.polroles @> ARRAY[(SELECT oid FROM pg_roles WHERE rolname = 'app_sign_in_lookup')]
+            """)).ShouldBe(["users"]);
+
+    [Fact]
     public async Task A_new_table_without_isolation_is_reported()
     {
         await using var connection = new NpgsqlConnection(database.AdminConnection);
@@ -61,6 +80,9 @@ public sealed class IsolationCatalogTests(DatabaseFixture database)
     [InlineData("ALTER POLICY tenant_isolation ON users WITH CHECK (current_setting('app.tenant_id', true) IS NOT NULL)")]
     [InlineData("ALTER POLICY tenant_isolation ON users TO app_migrator")]
     [InlineData("ALTER TABLE users NO FORCE ROW LEVEL SECURITY")]
+    [InlineData("ALTER POLICY sign_in_lookup ON users TO app_runtime")]
+    [InlineData("ALTER POLICY sign_in_lookup ON users TO app_sign_in_lookup, app_runtime")]
+    [InlineData("ALTER POLICY sign_in_lookup ON users TO public")]
     public async Task A_weakened_table_is_reported(string change)
     {
         await using var connection = new NpgsqlConnection(database.AdminConnection);
