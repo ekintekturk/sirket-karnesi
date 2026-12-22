@@ -1,6 +1,6 @@
 # Spec 0002 — Tenant sign-in
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
 - Self-critique: done
@@ -87,57 +87,57 @@ Deliberately not done: Google/Microsoft sign-in, sign-up, invitations, password 
   Tektürk, 2026-12-20, separately shipped parts would leave a sign-in without protection in between.
 
 ## Acceptance criteria
-- [ ] AC-1 — With correct credentials, the e-mail in any letter case, the user enters the application
+- [x] AC-1 — With correct credentials, the e-mail in any letter case, the user enters the application
   and the service reports their own organization.
-- [ ] AC-2 — Malformed e-mail or empty password shows the field errors and sends nothing.
-- [ ] AC-3 — While submitting, the form is disabled and the progress is announced. On opening or
+- [x] AC-2 — Malformed e-mail or empty password shows the field errors and sends nothing.
+- [x] AC-3 — While submitting, the form is disabled and the progress is announced. On opening or
   reloading the page with a live session, loading is announced and then the application opens,
   without the form appearing.
-- [ ] AC-4 — Unknown e-mail, wrong password and a user without a password give the same status,
+- [x] AC-4 — Unknown e-mail, wrong password and a user without a password give the same status,
   headers and body, and each makes exactly one password hash computation of the same cost (against a
   fake hash where there is none); this behavior is the primary proof. The limits of AC-7 and AC-8 act
   the same for an unknown e-mail. In the full profile only, the median times of 50 attempts each
   differ by at most 25 % or 20 ms, whichever is larger.
-- [ ] AC-5 — A signed-in user of A who sends B's id as tenant or organization in a header, the query
+- [x] AC-5 — A signed-in user of A who sends B's id as tenant or organization in a header, the query
   and the body, each tried separately, still gets only A's data, and nothing is written to B.
-- [ ] AC-6 — A request with no, expired, altered or wrongly signed token is refused.
-- [ ] AC-7 — After 5 failures an account + address pair is refused for 15 minutes with "too many
+- [x] AC-6 — A request with no, expired, altered or wrongly signed token is refused.
+- [x] AC-7 — After 5 failures an account + address pair is refused for 15 minutes with "too many
   attempts", even with the right password; afterwards the right password works. Meanwhile the
   account signs in from an address it used successfully in the last 30 days. The stored addresses
   are keyed digests only, and one unused for 30 days no longer exempts and is gone.
-- [ ] AC-8 — Failures from different addresses make the account wait 1, 2, 4, 8, 8 seconds from the
+- [x] AC-8 — Failures from different addresses make the account wait 1, 2, 4, 8, 8 seconds from the
   6th on; 30 attempts per minute or 100 failures per hour stop an address. Every refusal is a 429
   with a correct Retry-After, answered at once without checking the password, and neither counts nor
   extends the wait.
-- [ ] AC-9 — Renewal keeps the user signed in past 15 minutes, also with two tabs renewing at the
+- [x] AC-9 — Renewal keeps the user signed in past 15 minutes, also with two tabs renewing at the
   same time; a renewal credential used twice ends every session of its family; 14 days after
   sign-in, or on refused renewal, "session expired" is shown.
-- [ ] AC-10 — Sign-out revokes the renewal credential on the server: a renewal with it afterwards is
+- [x] AC-10 — Sign-out revokes the renewal credential on the server: a renewal with it afterwards is
   refused, also when sent straight to the service with a copy kept from before, and protected pages
   lead to sign-in.
-- [ ] AC-11 — With the service unreachable, or the attempt counters unavailable, the service error
+- [x] AC-11 — With the service unreachable, or the attempt counters unavailable, the service error
   state is shown, the e-mail is kept and nobody gets in; a session opened before the counters failed
   still works and renews.
-- [ ] AC-12 — The operator command sets passwords entered without echo or read from environment
+- [x] AC-12 — The operator command sets passwords entered without echo or read from environment
   variables. It refuses a password as an argument or in the organization file, a length outside
   12–128, one holding a control character, and a missing one when nobody can be asked, naming the setting and never the value; then
   nothing is written. An existing password stays unchanged.
-- [ ] AC-13 — The exception of R7 returns nothing but its three values for one exact e-mail; a list,
+- [x] AC-13 — The exception of R7 returns nothing but its three values for one exact e-mail; a list,
   a pattern or another column is not available to the application account, and use of it outside
   sign-in turns the check red.
-- [ ] AC-15 — A client that sends its own X-Forwarded-For, with a changing or forged value, is still
+- [x] AC-15 — A client that sends its own X-Forwarded-For, with a changing or forged value, is still
   counted as its real address: it cannot exceed the address limit of AC-8 or escape a pair block of
   AC-7. A value forwarded by a configured known proxy is used; the same header from any other sender
   is not.
-- [ ] AC-14 — Each event of R8 is recorded with its fields. No password, token, e-mail or plain
+- [x] AC-14 — Each event of R8 is recorded with its fields. No password, token, e-mail or plain
   address appears in logs or traces, on success or on failure.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
