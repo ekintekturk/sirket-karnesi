@@ -78,6 +78,10 @@
 4. A UI criterion also needs a screenshot against the spec's User experience (Evidence for UI
    criteria). The agent captures it and the human judges it at SHIP. The screenshot is no reason
    for an e2e test: the states are tested at the lowest layer that can (rule 1).
+5. **The clean-build smoke job is CI, not a check step.** `scripts/smoke` (job `smoke`, spec
+   0004) proves the images build from nothing and a real sign-in works on the started environment.
+   It needs a free Docker host and minutes of build, so it is not in `scripts/check`; its shape is
+   pinned by `CiWorkflowTests` (fast). Its run on the pull request is the evidence.
 
 ## Protected-tests rule
 Weakening asserts, deleting, or skipping tests to reach green is forbidden. A red test triggers
