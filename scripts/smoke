@@ -75,6 +75,8 @@ start=$(date +%s)
 deadline=$(( start + SMOKE_WAIT ))
 docker compose up -d --quiet-pull || fail "the environment did not start"
 ready=0
+home=none
+status=none
 while [ "$(date +%s)" -lt "$deadline" ]; do
   home=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$SMOKE_URL/" || true)
   status=$(curl -s --max-time 5 "$SMOKE_URL/api/system/status" | jq -r '.status // empty' 2>/dev/null || true)
