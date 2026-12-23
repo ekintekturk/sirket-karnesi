@@ -1,6 +1,6 @@
 # Spec 0004 — Clean build and smoke test in CI (mini)
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0004-plan.md`
 - Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-23
