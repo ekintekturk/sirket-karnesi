@@ -1,0 +1,130 @@
+#!/bin/sh
+# scripts/smoke — the clean-build smoke test (spec 0004, B-11): every image built from nothing, the
+# environment started, the sample organization created and a real sign-in done. CI runs it on pull
+# requests and on main (.github/workflows/check.yml, job smoke); a person runs it the same way.
+#
+# Settings, environment only:
+#   SMOKE_PROJECT  compose project name (default smoke; never sirket-karnesi, the developer's stack)
+#   SMOKE_URL      web address (default http://localhost:8080)
+#   SMOKE_ORIGIN   Origin sent at sign-in, the API's allowed origin (default http://localhost:8080)
+#   SMOKE_WAIT     seconds the environment may take to become ready (default 300)
+#   COMPOSE_FILE   compose's own variable, for a local override (other ports, another subnet)
+#
+# Every generated value lives in this process's environment only: never in a file, never a
+# command-line argument, never printed; in GitHub Actions each is masked before any other output.
+# Exit 0 = green, 1 = a check failed, 2 = a tool or setting is missing.
+set -eu
+
+for tool in jq openssl docker curl; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "smoke: $tool is missing" >&2; exit 2; }
+done
+
+SMOKE_PROJECT=${SMOKE_PROJECT:-smoke}
+case "$SMOKE_PROJECT" in
+  "" | sirket-karnesi) echo "smoke: SMOKE_PROJECT must name its own project, not '$SMOKE_PROJECT'" >&2; exit 2 ;;
+esac
+# Overrides `name:` in compose.yaml for every call below, the cleanup included.
+export COMPOSE_PROJECT_NAME="$SMOKE_PROJECT"
+
+SMOKE_URL=${SMOKE_URL:-http://localhost:8080}
+SMOKE_ORIGIN=${SMOKE_ORIGIN:-http://localhost:8080}
+SMOKE_WAIT=${SMOKE_WAIT:-300}
+SAMPLE_ORG=019b3b1e-7c00-7a10-8a10-000000000001
+SAMPLE_NAME='Örnek Mühendislik A.Ş.'
+SAMPLE_USER=ayse@ornek-kurum.test
+
+mask() { [ "${GITHUB_ACTIONS:-}" = true ] && echo "::add-mask::$1"; return 0; }
+
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+APP_MIGRATOR_PASSWORD=$(openssl rand -hex 24)
+APP_RUNTIME_PASSWORD=$(openssl rand -hex 24)
+AUTH_TOKEN_KEY=$(openssl rand -base64 32)
+AUTH_DIGEST_KEY=$(openssl rand -base64 32)
+INITIAL_PASSWORD=$(openssl rand -hex 16)
+WRONG_PASSWORD=$(openssl rand -hex 16)
+for value in "$POSTGRES_PASSWORD" "$APP_MIGRATOR_PASSWORD" "$APP_RUNTIME_PASSWORD" \
+  "$AUTH_TOKEN_KEY" "$AUTH_DIGEST_KEY" "$INITIAL_PASSWORD" "$WRONG_PASSWORD"; do
+  mask "$value"
+done
+export POSTGRES_PASSWORD APP_MIGRATOR_PASSWORD APP_RUNTIME_PASSWORD AUTH_TOKEN_KEY AUTH_DIGEST_KEY
+
+failed=0
+cleaned=0
+cleanup() {
+  [ "$cleaned" = 1 ] && return 0
+  cleaned=1
+  if [ "$failed" = 1 ]; then
+    echo "smoke: service logs follow" >&2
+    docker compose --profile tools logs --no-color >&2 || true
+  fi
+  docker compose --profile tools down -v --remove-orphans >/dev/null 2>&1 || true
+}
+trap 'rc=$?; [ "$rc" = 0 ] || failed=1; cleanup; exit "$rc"' EXIT
+trap 'failed=1; cleanup; exit 130' INT
+trap 'failed=1; cleanup; exit 143' TERM
+
+fail() { echo "smoke: FAIL — $1" >&2; failed=1; exit 1; }
+step() { echo "smoke: $1"; }
+
+step "building every image without cache (operator tool included)"
+docker compose --profile tools build --no-cache --pull || fail "an image did not build"
+docker compose pull --ignore-buildable --quiet || fail "an image could not be pulled"
+
+step "starting the environment (at most ${SMOKE_WAIT} s until ready)"
+start=$(date +%s)
+deadline=$(( start + SMOKE_WAIT ))
+docker compose up -d --quiet-pull || fail "the environment did not start"
+ready=0
+home=none
+status=none
+while [ "$(date +%s)" -lt "$deadline" ]; do
+  home=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$SMOKE_URL/" || true)
+  status=$(curl -s --max-time 5 "$SMOKE_URL/api/system/status" | jq -r '.status // empty' 2>/dev/null || true)
+  if [ "$home" = 200 ] && [ "$status" = ready ]; then ready=1; break; fi
+  sleep 3
+done
+[ "$ready" = 1 ] || fail "not ready within ${SMOKE_WAIT} s (home page $home, status '${status:-none}')"
+step "ready: home page 200, status ready after $(( $(date +%s) - start )) s"
+
+step "creating the sample organization with the operator tool"
+docker compose --profile tools run --rm -T --no-deps cli org create --file organization.json \
+  || fail "the operator tool did not create the sample organization"
+step "giving $SAMPLE_USER a first password generated for this run"
+INITIAL_PASSWORD="$INITIAL_PASSWORD" docker compose --profile tools run --rm -T --no-deps -e INITIAL_PASSWORD \
+  cli user set-password --org "$SAMPLE_ORG" --email "$SAMPLE_USER" \
+  || fail "the operator tool did not set the first password"
+
+# The body and the header go to curl on stdin: no value is ever an argument. No cookie jar: the
+# renewal cookie is never kept. No response header or body is printed.
+sign_in() {
+  printf '{"email":"%s","password":"%s"}' "$SAMPLE_USER" "$1" | curl -s --max-time 30 \
+    -o "$2" -w '%{http_code}' -X POST "$SMOKE_URL/api/auth/sign-in" \
+    -H 'Content-Type: application/json' -H "Origin: $SMOKE_ORIGIN" --data-binary @-
+}
+body=$(mktemp)
+trap 'rc=$?; rm -f "$body"; [ "$rc" = 0 ] || failed=1; cleanup; exit "$rc"' EXIT
+
+step "signing in with the right password"
+code=$(sign_in "$INITIAL_PASSWORD" "$body" || true)
+[ "$code" = 200 ] || fail "sign-in with the right password answered $code, expected 200"
+token=$(jq -r '.accessToken // empty' "$body")
+[ -n "$token" ] || fail "sign-in answered 200 without an access token"
+mask "$token"
+: > "$body"
+
+step "reading the session"
+code=$(printf 'Authorization: Bearer %s\n' "$token" | curl -s --max-time 30 -o "$body" -w '%{http_code}' \
+  -H @- "$SMOKE_URL/api/session" || true)
+[ "$code" = 200 ] || fail "the session answered $code, expected 200"
+org_id=$(jq -r '.organizationId // empty' "$body")
+org_name=$(jq -r '.organizationName // empty' "$body")
+: > "$body"
+[ "$org_id" = "$SAMPLE_ORG" ] || fail "the session names organization '$org_id', expected $SAMPLE_ORG"
+[ "$org_name" = "$SAMPLE_NAME" ] || fail "the session names '$org_name', expected '$SAMPLE_NAME'"
+
+step "signing in with a wrong password"
+code=$(sign_in "$WRONG_PASSWORD" "$body" || true)
+: > "$body"
+[ "$code" = 401 ] || fail "sign-in with a wrong password answered $code, expected 401"
+
+step "GREEN: clean build, ready, sample organization, right password accepted, wrong one refused"

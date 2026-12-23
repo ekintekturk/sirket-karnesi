@@ -96,3 +96,28 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Spec 0004 (B-11): every image built from nothing, the environment started, a real sign-in with
+  # the sample organization. Pull requests and main only; read-only, no repository secret: the
+  # script generates every value for its run and masks it. Runs beside check, not after it.
+  smoke:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean build and smoke test
+        run: ./scripts/smoke
+      # The script removes the environment itself; this covers a cancel or a timeout. compose.yaml
+      # will not load without its five variables: placeholders here, never secrets.
+      - name: Remove the environment and its volumes
+        if: always()
+        timeout-minutes: 5
+        env:
+          COMPOSE_PROJECT_NAME: smoke
+          POSTGRES_PASSWORD: unused
+          APP_MIGRATOR_PASSWORD: unused
+          APP_RUNTIME_PASSWORD: unused
+          AUTH_TOKEN_KEY: unused
+          AUTH_DIGEST_KEY: unused
+        run: docker compose --profile tools down -v --remove-orphans

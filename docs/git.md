@@ -52,6 +52,12 @@
   plus ANEW's guarded `extension` job, which `scripts/selftest` requires (it skips here — never delete it).
   Concurrency per ref, in-progress runs cancelled except on `main`; timeouts: check 30 min,
   others 10 min. Only `pull_request` (never `pull_request_target`); `permissions: contents: read`.
+- `smoke` (spec 0004, B-11), pull requests and `main` only: `./scripts/smoke` builds every image
+  without cache (`cli` included), starts the environment, waits at most 5 min for the home page and
+  `ready`, creates the sample organization and signs in (right password accepted, wrong refused).
+  Every value is generated per run and masked; no repository secret; 20 min. Not a required check
+  until the human decides. Locally: `SMOKE_PROJECT=<name> ./scripts/smoke` (needs `jq`; never the
+  project `sirket-karnesi`, which the script refuses — it removes its own environment and volumes).
 - Reference runner for k6 latency thresholds: the GitHub-hosted standard `ubuntu-latest` runner.
 - **`main` ruleset** (GitHub Rulesets): PR required with **0 required approvals** (GitHub does not
   let you approve your own PR; independent review is ANEW's reviewer + the human ship gate);
