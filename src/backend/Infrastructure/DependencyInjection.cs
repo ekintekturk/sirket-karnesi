@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Application.Identity;
+using SirketKarnesi.Application.Scorecard;
 using SirketKarnesi.Application.SystemStatus;
 using SirketKarnesi.Application.Tenancy;
 using SirketKarnesi.Infrastructure.Identity;
@@ -31,6 +32,7 @@ public static class DependencyInjection
             .UseSnakeCaseNamingConvention()
             .AddInterceptors(provider.GetRequiredService<TenantGuardInterceptor>()));
         services.AddScoped<IOrganizationStore, OrganizationStore>();
+        services.AddScoped<IScorecardReader, ScorecardReader>();
         services.AddSingleton<ISignInLookup, SignInLookup>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(new AuthSettings(configuration));
