@@ -1,6 +1,6 @@
 # Spec 0003 — Empty scorecard screen
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
 - Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-24
@@ -59,34 +59,34 @@ filled-scorecard spec — human, 2026-12-23).
   other menu items (they stay "Yakında" as in 0001), organization or user settings.
 
 ## Acceptance criteria
-- [ ] AC-1 — After sign-in each of the four roles lands on the scorecard and sees the empty state
+- [x] AC-1 — After sign-in each of the four roles lands on the scorecard and sees the empty state
   with their own name and role label of R2; the "Sistem hazır" screen is shown at no point.
-- [ ] AC-2 — The header shows the signed-in user's organization; a user of A who sends B's id as
+- [x] AC-2 — The header shows the signed-in user's organization; a user of A who sends B's id as
   organization or tenant in a header, the query or the body still receives A's name and never B's.
-- [ ] AC-3 — The period follows the organization's time zone, not the server's or the browser's:
+- [x] AC-3 — The period follows the organization's time zone, not the server's or the browser's:
   at 23:30 on 30 November Istanbul time it is "Kasım 2026", at 00:00 on 1 December "Aralık 2026";
   at 23:59 on 31 December "Aralık 2026", at 00:00 on 1 January "Ocak 2027"; an organization in
   another time zone (e.g. America/New_York) at the same instant gets its own month.
-- [ ] AC-4 — The empty state shows exactly the approved message and no figure, card or chart.
-- [ ] AC-5 — While loading, the loading state is shown and announced.
-- [ ] AC-6 — With the service unreachable, failing or slower than 10 seconds, the error state is shown
+- [x] AC-4 — The empty state shows exactly the approved message and no figure, card or chart.
+- [x] AC-5 — While loading, the loading state is shown and announced.
+- [x] AC-6 — With the service unreachable, failing or slower than 10 seconds, the error state is shown
   without technical details; "Yeniden dene" reaches the empty state once the service answers,
   without reloading the page.
-- [ ] AC-7 — Without a session, or with an expired or altered one, opening the scorecard address
+- [x] AC-7 — Without a session, or with an expired or altered one, opening the scorecard address
   leads to sign-in and the service returns no scorecard data.
-- [ ] AC-8 — At 390 px width everything is readable without horizontal scrolling, a long
+- [x] AC-8 — At 390 px width everything is readable without horizontal scrolling, a long
   organization name included.
-- [ ] AC-9 — The service answers the scorecard in under 2 seconds after one warm-up request; the
+- [x] AC-9 — The service answers the scorecard in under 2 seconds after one warm-up request; the
   measured time is recorded with the evidence.
-- [ ] AC-10 — The service's readiness answer still reports ready when the service and the database
+- [x] AC-10 — The service's readiness answer still reports ready when the service and the database
   are up, as today.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
