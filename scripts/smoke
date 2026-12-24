@@ -63,6 +63,8 @@ trap 'rc=$?; [ "$rc" = 0 ] || failed=1; cleanup; exit "$rc"' EXIT
 trap 'failed=1; cleanup; exit 130' INT
 trap 'failed=1; cleanup; exit 143' TERM
 
+fail "deliberate break — probe, never merged"
+
 fail() { echo "smoke: FAIL — $1" >&2; failed=1; exit 1; }
 step() { echo "smoke: $1"; }
 
