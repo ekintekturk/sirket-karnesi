@@ -31,18 +31,36 @@ export const strings = {
     restoring: 'Oturum kontrol ediliyor…',
     signOut: 'Çıkış yap',
   },
-  status: {
-    loading: { subtitle: 'Bağlantı kontrol ediliyor', title: 'Sistem durumu yükleniyor…' },
-    ready: {
-      subtitle: 'Uygulama çalışıyor',
-      title: 'Sistem hazır',
-      text: 'Arayüz, API ve veritabanı birbirine bağlı. Karne ekranı sonraki adımda bu alana gelecek.',
+  scorecard: {
+    loading: 'Karne yükleniyor…',
+    empty: {
+      title: 'Henüz karne verisi yok',
+      text: 'Teklif, iş ve tahsilat kayıtları eklendikçe kurumunuzun karnesi burada oluşacak.',
     },
     error: {
-      subtitle: 'Bağlantı kurulamadı',
       title: 'Servise ulaşılamıyor',
       text: 'Şu an sunucuya bağlanamıyoruz. Birkaç saniye sonra yeniden deneyin.',
       retry: 'Yeniden dene',
     },
+    months: [
+      'Ocak',
+      'Şubat',
+      'Mart',
+      'Nisan',
+      'Mayıs',
+      'Haziran',
+      'Temmuz',
+      'Ağustos',
+      'Eylül',
+      'Ekim',
+      'Kasım',
+      'Aralık',
+    ],
   },
+  roles: {
+    Owner: 'Sahip',
+    Sales: 'Satış',
+    Finance: 'Finans',
+    Viewer: 'Görüntüleyici',
+  } as Record<string, string>,
 } as const;

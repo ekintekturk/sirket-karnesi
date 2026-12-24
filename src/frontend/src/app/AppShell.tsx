@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 import { Icon } from '../shared/Icon';
 import { strings } from '../shared/strings.tr';
+import { type Identity, roleLabel } from './Scorecard';
 
 const { menu } = strings;
 
@@ -12,7 +13,23 @@ const upcoming = [
   { label: menu.settings, icon: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4' },
 ];
 
-export function AppShell({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
+/** Initials of the first and last word: "Ayşe Yılmaz" → "AY". */
+const initials = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  const first = words[0] ?? '';
+  const last = words.length > 1 ? (words[words.length - 1] ?? '') : '';
+  return (first.charAt(0) + last.charAt(0)).toLocaleUpperCase('tr-TR');
+};
+
+export function AppShell({
+  children,
+  onSignOut,
+  identity,
+}: {
+  children: ReactNode;
+  onSignOut: () => void;
+  identity?: Identity | null;
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
 
@@ -61,14 +78,35 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
             ))}
           </ul>
         </nav>
-        <div className="sidebar-foot">{strings.version}</div>
+        <div className="sidebar-foot">
+          {strings.version}
+          {identity && (
+            <>
+              <br />
+              {identity.organizationName}
+            </>
+          )}
+        </div>
       </div>
       <div className="page">
         <header>
           <span className="header-title">{menu.scorecard}</span>
-          <button type="button" className="secondary" onClick={onSignOut}>
-            {strings.signIn.signOut}
-          </button>
+          <div className="header-user">
+            {identity && (
+              <>
+                <div className="identity">
+                  <div className="identity-name">{identity.userName}</div>
+                  <div className="identity-role">{roleLabel(identity.role)}</div>
+                </div>
+                <div className="avatar" aria-hidden="true">
+                  {initials(identity.userName)}
+                </div>
+              </>
+            )}
+            <button type="button" className="secondary" onClick={onSignOut}>
+              {strings.signIn.signOut}
+            </button>
+          </div>
         </header>
         <main id="icerik" tabIndex={-1}>
           {children}
