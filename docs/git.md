@@ -55,14 +55,18 @@
 - `smoke` (spec 0004, B-11), pull requests and `main` only: `./scripts/smoke` builds every image
   without cache (`cli` included), starts the environment, waits at most 5 min for the home page and
   `ready`, creates the sample organization and signs in (right password accepted, wrong refused).
-  Every value is generated per run and masked; no repository secret; 20 min. Not a required check
-  until the human decides. Locally: `SMOKE_PROJECT=<name> ./scripts/smoke` (needs `jq`; never the
+  Every value is generated per run and masked; no repository secret; 20 min. A required check since
+  2026-12-25 (human decision). Locally: `SMOKE_PROJECT=<name> ./scripts/smoke` (needs `jq`; never the
   project `sirket-karnesi`, which the script refuses — it removes its own environment and volumes).
 - Reference runner for k6 latency thresholds: the GitHub-hosted standard `ubuntu-latest` runner.
 - **`main` ruleset** (GitHub Rulesets): PR required with **0 required approvals** (GitHub does not
   let you approve your own PR; independent review is ANEW's reviewer + the human ship gate);
-  required checks `doctor`, `check`, `gitleaks`, branch up to date (strict); force push and
-  deletion blocked; linear history; squash-merge only; **empty bypass list**.
+  required checks `doctor`, `check`, `gitleaks`, `smoke` (GitHub Actions only), branch up to date
+  (strict); force push and deletion blocked; linear history; squash-merge only; **empty bypass
+  list**. `extension` runs on every run but is not required. A skipped `smoke` (branch pushes) does
+  not satisfy the check on a PR whose own `smoke` is red: a probe PR proved the merge BLOCKED.
+  GitHub adds `require_extra_approval_for_unattributed_changes: true` to the PR rule by itself; it is
+  left as set and has no effect with 0 required approvals.
 - One line on any host: `./scripts/ci` (doctor --strict, selftest, check), with full history and
   the target branch fetched. GitHub: `.github/workflows/check.yml`; GitLab, a pre-push hook, a
   container, no host: `docs/ci/README.md`.
