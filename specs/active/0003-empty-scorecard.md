@@ -1,6 +1,6 @@
 # Spec 0003 — Empty scorecard screen
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
 - Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-24
