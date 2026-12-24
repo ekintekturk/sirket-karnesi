@@ -3,7 +3,7 @@
 - Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
-- Self-critique: pending
+- Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-25
 
 ## Intent
 The salesperson wants the quotes they give out in one place instead of in e-mails and Excel files.
@@ -17,7 +17,8 @@ quote (the next feature, "İşler ve Gelir"); the public quote link; Excel impor
 
 ## Requirements
 - **R1** A quote is opened for a customer with a title, an amount, a scope note and a responsible
-  person. It starts in TASLAK with its first revision R0; R0 records the amount, the scope note and
+  person. A salesperson is always the responsible person of the quotes they open; the owner may
+  choose any user with the Owner or Sales role. It starts in TASLAK with its first revision R0; R0 records the amount, the scope note and
   the day it was created, in the organization's time zone.
 - **R2** Each quote gets a display number `TKF-YYYY-NNNN`: YYYY is the year of creation in the
   organization's time zone, NNNN counts per organization and per year from 0001, without gaps or
@@ -28,18 +29,20 @@ quote (the next feature, "İşler ve Gelir"); the public quote link; Excel impor
   is no separate customer screen. Within one organization a name exists only once, compared
   without regard to letter case and surrounding or repeated spaces; the form offers the existing
   card instead. Owner and Sales create and edit cards; every salesperson sees every customer.
-  Customers are not deleted.
+  Customers are not deleted. The search matches any part of the name, ignoring letter case with
+  Turkish rules (İ/i, I/ı), and offers at most 10 cards.
 - **R4** Amounts are whole Turkish lira, VAT excluded, greater than 0 and at most
   999.999.999.999. The pipeline shows them short — "₺395 bin", "₺2,14 Mn" — and the detail shows
   them in full, "₺395.000" (human, 2026-12-25: not "K" or "B", which reads as billion).
 - **R5** The pipeline lists quotes with title, number and current revision, customer, amount,
   state and age. Age is the number of whole days since the quote was opened, in the
-  organization's time zone ("0 g" on the first day). The header shows the total amount and the
-  count of the open quotes the user can see. Filters: state (default "Açık"), period (the quarter
-  the quote was opened in) and responsible person. Selecting a quote shows its detail: revision
-  history, customer card and the actions the user may take.
+  organization's time zone ("0 g" on the first day). The newest quote is listed first. The header shows the total amount and the
+  count of the open quotes the user can see. Filters: state (default "Açık"), period (this
+  quarter, last quarter, this year, all — default all; by the day the quote was opened, in the
+  organization's time zone) and responsible person. Selecting a quote shows its detail: revision
+  history (dates as "12.11.2026"), customer card and the actions the user may take.
 - **R6** Access (docs/domain.md, RBAC): Owner sees and manages all quotes and may hand a quote to
-  another responsible person. Sales sees and manages only the quotes they are responsible for; for
+  another responsible person with the Owner or Sales role (never Finance or Viewer). Sales sees and manages only the quotes they are responsible for; for
   them every other quote does not exist. Finance reads all quotes and customers and changes
   nothing. Viewer has no access to quotes or customers. The header figures count only what the
   user can see.
@@ -78,6 +81,8 @@ quote (the next feature, "İşler ve Gelir"); the public quote link; Excel impor
   per-organization number counter under concurrency, and the 404 on every new operation for
   another organization's id. Identity & access is not touched: the authorization pipeline does not
   change; the new role rules get their own criteria.
+- Length limits: title and customer name 200 characters, contact 200, scope note 2,000; at most
+  10 tags of at most 40 characters each.
 - Volume: up to 2,000 quotes a year and 10 users per organization (docs/domain.md). Open quotes
   are one list; closed ones come 50 to a page.
 - A request waits at most 10 seconds before the error state (as 0001).
@@ -94,7 +99,8 @@ quote (the next feature, "İşler ve Gelir"); the public quote link; Excel impor
   and date.
 - [ ] AC-2 — Numbers count per organization and year: the first quote of 2026 is TKF-2026-0001;
   20 quotes opened at the same moment in one organization get 20 different, consecutive numbers;
-  another organization's first quote is again 0001; at 00:00 on 1 January in the organization's
+  another organization's first quote is again 0001 (the concurrency case is an integration test:
+  parallel openings in one organization, no repeat and no gap); at 00:00 on 1 January in the organization's
   time zone the next quote is TKF-<new year>-0001.
 - [ ] AC-3 — In the form a customer is found by part of its name in any letter case, or created in
   place with name, contact and tags; a name that differs from an existing one only in letter case
@@ -111,7 +117,8 @@ quote (the next feature, "İşler ve Gelir"); the public quote link; Excel impor
   direct address; another salesperson's quote returns "not found" exactly like a quote that does
   not exist; the responsible filter is not shown to them.
 - [ ] AC-7 — Owner hands a quote to another salesperson: it moves to the new responsible person's
-  pipeline and the previous one gets "not found" for it.
+  pipeline and the previous one gets "not found" for it; a hand-over to a Finance or Viewer user
+  is refused and changes nothing. A salesperson's "Yeni Teklif" form has no responsible field.
 - [ ] AC-8 — Finance sees all quotes and customers but no "Yeni Teklif" or other action; a change
   sent by Finance anyway is refused as "not permitted" and changes nothing. Viewer sees "Bu sayfaya
   erişiminiz yok" with "Karneye dön", and the service refuses every quote and customer request.
