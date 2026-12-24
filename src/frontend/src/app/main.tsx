@@ -1,10 +1,9 @@
 import '@fontsource-variable/inter';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AppShell } from './AppShell';
 import './app.css';
 import { AuthGate } from './auth/AuthGate';
-import { SystemStatus } from './SystemStatus';
+import { SignedIn } from './SignedIn';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -13,12 +12,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <AuthGate>
-      {(signOut) => (
-        <AppShell onSignOut={signOut}>
-          <SystemStatus />
-        </AppShell>
-      )}
-    </AuthGate>
+    <AuthGate>{(signOut) => <SignedIn signOut={signOut} />}</AuthGate>
   </StrictMode>,
 );

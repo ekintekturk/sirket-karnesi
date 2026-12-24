@@ -69,4 +69,30 @@ describe('AppShell', () => {
     await user.keyboard(' ');
     expect(menu).toHaveAttribute('data-open', 'false');
   });
+
+  it('shows the signed-in identity once it is known', () => {
+    render(
+      <AppShell
+        onSignOut={() => undefined}
+        identity={{
+          organizationName: 'Örnek Mühendislik A.Ş.',
+          userName: 'Ayşe Yılmaz',
+          role: 'Viewer',
+        }}
+      >
+        içerik
+      </AppShell>,
+    );
+    const header = screen.getByRole('banner');
+    expect(within(header).getByText('Ayşe Yılmaz')).toBeInTheDocument();
+    expect(within(header).getByText('Görüntüleyici')).toBeInTheDocument();
+    expect(within(header).getByText('AY')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(header).getByRole('button', { name: 'Çıkış yap' })).toBeInTheDocument();
+    expect(document.querySelector('.sidebar-foot')).toHaveTextContent('Örnek Mühendislik A.Ş.');
+  });
+
+  it('shows no identity before it is known', () => {
+    renderShell();
+    expect(within(screen.getByRole('banner')).queryByText('Sahip')).not.toBeInTheDocument();
+  });
 });

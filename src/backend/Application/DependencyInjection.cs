@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Application.Identity;
 using SirketKarnesi.Application.Pipeline;
+using SirketKarnesi.Application.Scorecard;
 using SirketKarnesi.Application.SystemStatus;
 using SirketKarnesi.Application.Tenancy;
 
@@ -28,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IRequestHandler<RenewSessionCommand, RenewOutcome>, RenewSessionHandler>();
         services.AddScoped<IRequestHandler<SignOutCommand, bool>, SignOutHandler>();
         services.AddScoped<IRequestHandler<GetCurrentSessionQuery, CurrentSession>, GetCurrentSessionHandler>();
+        services.AddScoped<IRequestHandler<GetScorecardQuery, Scorecard.Scorecard>, GetScorecardHandler>();
         return services;
     }
 

@@ -52,6 +52,10 @@ boundaries that architecture tests can enforce.
   the signed renewal credential) and run in a normal tenant scope. Every other request takes its
   tenant from the access token's `tid` claim only; a tenant id in a header, the query or the body
   is ignored.
+- **The scorecard** (`GET /api/scorecard`, spec 0003) binds nothing from the request: the
+  organization, the user and the role come from the caller the token names, read in the tenant
+  scope. The service computes the period in the organization's time zone; the browser's clock is
+  never used.
 - **Authorization** is default-deny: a tenant request that names no roles (`[AllowedRoles]`) is
   refused, and an architecture test turns red for one.
 - A new table is covered without anyone remembering it: a test reads the database catalog and fails
