@@ -15,8 +15,8 @@ You need Docker with Compose.
    docker compose up --build
    ```
 
-3. Open <http://localhost:8080> and sign in (next section). "Sistem hazır" means the page, the API and
-   the database are connected.
+3. Open <http://localhost:8080> and sign in (next section). The empty scorecard of your organization
+   ("Henüz karne verisi yok") means the page, the API and the database are connected.
 
 Had the stack before sign-in existed? Its database lacks a role that sign-in needs and is created only
 on an empty volume: remove it once with `docker compose down -v` (it holds only the sample organization).
