@@ -17,6 +17,7 @@ internal static class ScorecardEndpoint
             .WithName("GetScorecard")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
     private static async Task<Results<Ok<ScorecardResponse>, ProblemHttpResult>> GetAsync(

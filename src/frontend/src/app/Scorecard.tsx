@@ -17,6 +17,25 @@ type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'empty'; card: Ca
 
 const TIMEOUT_MS = 10_000;
 
+/** Only an answer of the agreed shape is a scorecard; anything else is the error (AC-6). */
+function isCard(data: unknown): data is Card {
+  if (typeof data !== 'object' || data === null) {
+    return false;
+  }
+  const card = data as Record<string, unknown>;
+  const month = Number(card.month);
+  return (
+    typeof card.organizationName === 'string' &&
+    typeof card.userName === 'string' &&
+    typeof card.role === 'string' &&
+    Number.isInteger(Number(card.year)) &&
+    Number.isInteger(month) &&
+    month >= 1 &&
+    month <= 12 &&
+    card.isEmpty === true
+  );
+}
+
 /** Any failure, and no answer in time, is the same error to the user (AC-6). */
 async function askScorecard(signal: AbortSignal): Promise<State> {
   // A plain timer, not AbortSignal.timeout: the limit must also stop a request that never answers.
@@ -26,7 +45,7 @@ async function askScorecard(signal: AbortSignal): Promise<State> {
     const { data } = await api.GET('/api/scorecard', {
       signal: AbortSignal.any([signal, late.signal]),
     });
-    return data ? { kind: 'empty', card: data } : { kind: 'error' };
+    return isCard(data) ? { kind: 'empty', card: data } : { kind: 'error' };
   } catch {
     return { kind: 'error' };
   } finally {
@@ -80,7 +99,7 @@ export function Scorecard({ onIdentity }: { onIdentity?: (identity: Identity) =>
       {/* One lasting live region: a region that appears together with its text is often not read. */}
       <div role="status" className="status" hidden={state.kind === 'error'}>
         {state.kind === 'loading' && (
-          <div className="panel panel-loading" aria-busy="true">
+          <div className="panel panel-loading">
             <p>{text.loading}</p>
             <div className="bar bar-short" />
             <div className="bar bar-medium" />

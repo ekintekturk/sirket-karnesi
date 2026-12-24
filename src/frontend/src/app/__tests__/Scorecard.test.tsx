@@ -42,6 +42,9 @@ describe('Scorecard', () => {
     renderPage();
     expect(screen.getByRole('status')).toHaveTextContent('Karne yükleniyor…');
     expect(screen.getByRole('navigation', { name: 'Ana menü' })).toBeInTheDocument();
+    // aria-busy would let a screen reader hold the announcement back (review 0003, M-1).
+    expect(screen.getByRole('status').closest('[aria-busy]')).toBeNull();
+    expect(screen.getByRole('status').querySelector('[aria-busy]')).toBeNull();
   });
 
   it.each([
@@ -103,6 +106,9 @@ describe('Scorecard', () => {
     ],
     ['the user is gone', () => HttpResponse.json({ status: 404 }, { status: 404 })],
     ['a proxy answers with a page', () => HttpResponse.html('<h1>502 Bad Gateway</h1>')],
+    ['the answer is something else', () => HttpResponse.json({ status: 'starting' })],
+    ['the answer is empty', () => HttpResponse.json({})],
+    ['the month is out of range', () => HttpResponse.json({ ...card, month: 13 })],
   ])('shows the error without details when %s', async (_, answer) => {
     server.use(http.get(url, answer));
     renderPage();
@@ -110,7 +116,7 @@ describe('Scorecard', () => {
     expect(alert).toHaveTextContent(
       /^Servise ulaşılamıyorŞu an sunucuya bağlanamıyoruz\. Birkaç saniye sonra yeniden deneyin\.Yeniden dene$/,
     );
-    expect(document.body).not.toHaveTextContent(/npgsql|404|500|502/i);
+    expect(document.body).not.toHaveTextContent(/npgsql|404|500|502|starting/i);
   });
 
   it('gives up after ten seconds', async () => {
