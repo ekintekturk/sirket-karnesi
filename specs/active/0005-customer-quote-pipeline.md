@@ -1,6 +1,6 @@
 # Spec 0005 — Customers, opening a quote and the quote pipeline
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
 - Self-critique: pending
