@@ -1,5 +1,5 @@
-using Microsoft.Extensions.DependencyInjection;
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Xunit;
 using static SirketKarnesi.Integration.Tests.PipelineWorld;
