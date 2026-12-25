@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using Npgsql;
-using SirketKarnesi.Api;
 using Shouldly;
+using SirketKarnesi.Api;
 using Xunit;
 
 namespace SirketKarnesi.Integration.Tests;
@@ -134,8 +134,12 @@ public sealed class QuotePipelineIsolationTests(DatabaseFixture database)
         ];
         var foreignIds = new Dictionary<string, Guid>
         {
-            ["read quote"] = bQuote.Id, ["edit customer"] = bCustomer.Id, ["open for customer"] = bCustomer.Id,
-            ["hand over quote"] = bQuote.Id, ["hand over to user"] = b["asli"].UserId, ["open for user"] = b["asli"].UserId,
+            ["read quote"] = bQuote.Id,
+            ["edit customer"] = bCustomer.Id,
+            ["open for customer"] = bCustomer.Id,
+            ["hand over quote"] = bQuote.Id,
+            ["hand over to user"] = b["asli"].UserId,
+            ["open for user"] = b["asli"].UserId,
         };
 
         foreach (var (name, request) in operations)
