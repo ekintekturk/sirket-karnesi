@@ -68,6 +68,8 @@
 - T14 `dotnet` CLI text is localised: set `DOTNET_CLI_UI_LANGUAGE=en` before parsing it — from spec 0001.
 - T15 A limiter whose check and count are split around slow work (a password hash) lets parallel requests through — reserve in the same atomic step that checks; test with requests sent at once — from spec 0002.
 - T16 A revoke under READ COMMITTED misses a row another transaction is inserting — take one lock per owner (`pg_advisory_xact_lock`) first in every writer, then read again — from spec 0002.
+- T17 A single-column foreign key between tenant tables lets a row point at another tenant's row (foreign-key checks ignore row security) — reference `(tenant_id, id)` with a composite key (ADR 0003) and test the cross-tenant insert as the application account — from spec 0005.
+- T18 A failed `SaveChanges` aborts the PostgreSQL transaction, so nothing can be read after it in the same scope — check for the conflicting row first and keep the constraint only as the race fallback — from spec 0005.
 
 ## Enforced by tooling
 - Compiler: nullable reference types on, warnings as errors.

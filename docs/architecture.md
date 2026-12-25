@@ -56,6 +56,12 @@ boundaries that architecture tests can enforce.
   organization, the user and the role come from the caller the token names, read in the tenant
   scope. The service computes the period in the organization's time zone; the browser's clock is
   never used.
+- **The quote pipeline** (spec 0005) binds no tenant from the request either. A reference between
+  tenant tables is a composite key with the tenant id (ADR 0003), so the database refuses a quote
+  that points at another organization's customer or user; such an id, like any foreign id, answers
+  404 exactly like an id that does not exist. A salesperson's reads are limited to their own quotes
+  in the handlers; another salesperson's quote is "not found" too. Quote numbers come from one
+  counter row per tenant and year, raised inside the quote's transaction.
 - **Authorization** is default-deny: a tenant request that names no roles (`[AllowedRoles]`) is
   refused, and an architecture test turns red for one.
 - A new table is covered without anyone remembering it: a test reads the database catalog and fails
