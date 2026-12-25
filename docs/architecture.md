@@ -62,6 +62,12 @@ boundaries that architecture tests can enforce.
   404 exactly like an id that does not exist. A salesperson's reads are limited to their own quotes
   in the handlers; another salesperson's quote is "not found" too. Quote numbers come from one
   counter row per tenant and year, raised inside the quote's transaction.
+- **Quote actions** (spec 0006: revise, send, close, and the hand-over) lock the quote row
+  (`SELECT … FOR UPDATE`, under the same tenant filter and row-level security), then compare the
+  version the user saw and re-check the state; a later action on a changed or closed quote is 409.
+  Revisions stay insert-only for `app_runtime`; the unique `(tenant_id, quote_id, revision_no)` is a
+  third guard. The quarter figures count closed quotes by their closing day in the organization's
+  time zone.
 - **Authorization** is default-deny: a tenant request that names no roles (`[AllowedRoles]`) is
   refused, and an architecture test turns red for one.
 - A new table is covered without anyone remembering it: a test reads the database catalog and fails
