@@ -1,6 +1,6 @@
 # Spec 0006 — Quote revisions, sending and closing
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
 - Self-critique: pending
