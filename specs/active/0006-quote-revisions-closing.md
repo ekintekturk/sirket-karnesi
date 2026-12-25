@@ -57,3 +57,12 @@ quote ("İşler ve Gelir"), the public quote link, PDF and e-mail.
 | Review findings: real / noise / deferred | |
 | Regressions introduced | |
 | Bugs escaped to production | |
+
+## Notes from spec 0005
+
+- VERIFY of 0005 (human, 2026-12-25): the detail panel lacks the design's state badge and "Sorumlu:" line, the
+  duplicate offer "Var olanı seç" sits under the name field instead of the dialog footer, and long titles wrap
+  in the Owner table at 1280 px. 0006 reworks the detail panel; settle these there.
+- The design artifact's live version is `1798189402-8ee2` (it adds the 0006 page); 0005 stays pinned to
+  `1798155799-20c7`. Pin the version 0006 is built against when its spec is approved.
+
