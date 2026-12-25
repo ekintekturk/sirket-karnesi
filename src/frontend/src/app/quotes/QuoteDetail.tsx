@@ -36,6 +36,7 @@ export function QuoteDetail({
   const [handTo, setHandTo] = useState('');
   const [version, setVersion] = useState(0);
   const [acting, setActing] = useState<'revise' | 'close' | null>(null);
+  const [sending, setSending] = useState(false);
   // Tied to the quote it happened on, as handOverFailed (spec 0006, R4).
   const [refused, setRefused] = useState<{ id: string; message: string } | null>(null);
 
@@ -68,7 +69,10 @@ export function QuoteDetail({
   }
 
   async function send(seen: number) {
-    finished(await sendQuote(id, seen));
+    setSending(true);
+    const answer = await sendQuote(id, seen);
+    setSending(false);
+    finished(answer);
   }
 
   async function handOver() {
@@ -158,6 +162,7 @@ export function QuoteDetail({
             <button
               type="button"
               className="secondary"
+              disabled={sending}
               onClick={() => void send(Number(detail.version))}
             >
               {text.send}

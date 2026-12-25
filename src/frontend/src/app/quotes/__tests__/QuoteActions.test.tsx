@@ -102,6 +102,30 @@ describe('Quote actions (spec 0006)', () => {
     expect(changed).toHaveBeenCalled();
   });
 
+  it('sends once on a double click and shows no conflict', async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    let release: () => void = () => {};
+    server.use(
+      http.post('*/api/quotes/:id/send', async () => {
+        calls += 1;
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json({ version: 5 });
+      }),
+    );
+    const changed = show(withState('Draft'));
+    const send = await screen.findByRole('button', { name: 'Gönder' });
+
+    await user.click(send);
+    expect(send).toBeDisabled();
+    await user.click(send);
+    release();
+
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(calls).toBe(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('shows the conflict message', async () => {
     const user = userEvent.setup();
     server.use(
