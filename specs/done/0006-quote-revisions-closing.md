@@ -1,6 +1,6 @@
 # Spec 0006 — Quote revisions, sending and closing
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
 - Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-25
@@ -87,50 +87,50 @@ e-mail.
   result; deleting a revision or a quote; reasons other than the four codes.
 
 ## Acceptance criteria
-- [ ] AC-1 — Owner and Sales add a revision: it gets the next number, the given amount and scope
+- [x] AC-1 — Owner and Sales add a revision: it gets the next number, the given amount and scope
   note and today's date in the organization's time zone; the earlier revisions are unchanged; the
   list and the header show the new amount; a TASLAK quote stays TASLAK, a GÖNDERİLDİ one becomes
   REVİZYONDA, a REVİZYONDA one stays. A revision that changes neither amount nor scope note, or
   breaks the 0005 limits, is refused with the message at its field and saves nothing.
-- [ ] AC-2 — The application's database account cannot change or delete a revision: an UPDATE or
+- [x] AC-2 — The application's database account cannot change or delete a revision: an UPDATE or
   DELETE on the revisions table as that account fails (database test).
-- [ ] AC-3 — "Gönder" moves TASLAK and REVİZYONDA to GÖNDERİLDİ; on GÖNDERİLDİ or a closed quote it
+- [x] AC-3 — "Gönder" moves TASLAK and REVİZYONDA to GÖNDERİLDİ; on GÖNDERİLDİ or a closed quote it
   is refused and changes nothing.
-- [ ] AC-4 — "Sonuçlandır": from GÖNDERİLDİ or REVİZYONDA to KAZANILDI, KAYBEDİLDİ (reason
+- [x] AC-4 — "Sonuçlandır": from GÖNDERİLDİ or REVİZYONDA to KAZANILDI, KAYBEDİLDİ (reason
   required) or VAZGEÇİLDİ; from TASLAK only VAZGEÇİLDİ; the result, reason, note, closing day in
   the organization's time zone and the closing user are kept and shown. A missing reason for
   KAYBEDİLDİ, a reason for another result, an unknown reason or a note over 500 characters is
   refused and changes nothing.
-- [ ] AC-5 — A closed quote takes no revision, no sending, no hand-over and no second result; each
+- [x] AC-5 — A closed quote takes no revision, no sending, no hand-over and no second result; each
   is refused and changes nothing; its detail shows no action; its customer card is still editable.
-- [ ] AC-6 — Two actions on one quote at the same moment (revision and closing; two revisions):
+- [x] AC-6 — Two actions on one quote at the same moment (revision and closing; two revisions):
   exactly one succeeds, the other is refused as "the quote has changed" and leaves nothing behind;
   no two revisions share a number (integration test with parallel requests); the page shows
   "Teklif bu arada değişti; sayfayı yenileyin."
-- [ ] AC-7 — The header shows this quarter's won and lost counts and the win rate by count and by
+- [x] AC-7 — The header shows this quarter's won and lost counts and the win rate by count and by
   amount, by closing day in the organization's time zone (a quote closed at 23:30 on 31 March
   Istanbul time counts in Q1, one at 00:30 on 1 April in Q2); VAZGEÇİLDİ counts in neither; with
   none, "—"; the figures follow the role and the responsible filter, not the state or period
   filters.
-- [ ] AC-8 — Sales acts only on their own quotes: another salesperson's quote is "not found" for
+- [x] AC-8 — Sales acts only on their own quotes: another salesperson's quote is "not found" for
   every new action, exactly like a missing quote. Finance and Viewer are refused as "not permitted"
   for every new action and nothing changes; Finance sees results and figures but no action.
-- [ ] AC-9 — Another organization's quote id on every new operation (revision, send, close)
+- [x] AC-9 — Another organization's quote id on every new operation (revision, send, close)
   returns "not found" exactly like an id that does not exist, and the other organization's quote is
   unchanged; nothing of another organization enters the won/lost figures.
-- [ ] AC-10 — The detail shows the state badge and "Sorumlu: <name>"; the actions shown match the
+- [x] AC-10 — The detail shows the state badge and "Sorumlu: <name>"; the actions shown match the
   state and the role; the revision and closing dialogs show field errors at their fields, keep
   focus and close with Escape; the closing dialog of a TASLAK quote offers only Vazgeçildi; the
   duplicate-name offer "Var olanı seç" is in the customer dialog's footer.
-- [ ] AC-11 — Without a session, or with an expired or altered one, every new operation returns no
+- [x] AC-11 — Without a session, or with an expired or altered one, every new operation returns no
   data and changes nothing.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
