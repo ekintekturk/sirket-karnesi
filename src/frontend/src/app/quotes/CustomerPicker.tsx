@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { strings } from '../../shared/strings.tr';
 import { type CustomerCard, findCustomers } from './pipelineApi';
 
@@ -18,7 +18,6 @@ export function CustomerPicker({
 }) {
   const [term, setTerm] = useState('');
   const [found, setFound] = useState<{ term: string; cards: CustomerCard[] } | null>(null);
-  const list = useId();
 
   useEffect(() => {
     const asked = term.trim();
@@ -46,19 +45,18 @@ export function CustomerPicker({
       <input
         {...inputProps}
         type="search"
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={list}
-        aria-autocomplete="list"
         placeholder={text.customerSearch}
         value={term}
         onChange={(e) => setTerm(e.target.value)}
         autoComplete="off"
       />
+      <p role="status" className="visually-hidden">
+        {open && found?.term === term.trim() ? text.found(cards.length) : ''}
+      </p>
       {open && (
-        <ul id={list} role="listbox" aria-label={text.suggestions} className="picker-list">
+        <ul aria-label={text.suggestions} className="picker-list">
           {cards.map((card) => (
-            <li key={card.id} role="option" aria-selected="false">
+            <li key={card.id}>
               <button type="button" onClick={() => onPick(card)}>
                 {card.name}
                 {card.tags.length > 0 && (
@@ -68,7 +66,7 @@ export function CustomerPicker({
             </li>
           ))}
           {canCreate && (
-            <li role="option" aria-selected="false">
+            <li>
               <button type="button" className="picker-create" onClick={() => onCreate(term.trim())}>
                 {text.createCustomer(term.trim())}
               </button>

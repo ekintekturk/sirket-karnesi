@@ -37,6 +37,36 @@ describe('SignedIn', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Örnek Mühendislik A.Ş.');
   });
 
+  it('opens the pipeline whatever the scorecard holds', async () => {
+    window.location.hash = '#/teklifler';
+    server.use(
+      http.get('*/api/scorecard', () =>
+        HttpResponse.json({
+          organizationName: 'Örnek Mühendislik A.Ş.',
+          userName: 'Ayşe Yılmaz',
+          role: 'Owner',
+          year: 2026,
+          month: 12,
+          isEmpty: false,
+        }),
+      ),
+      http.get('*/api/quotes', () =>
+        HttpResponse.json({
+          rows: [],
+          openTotal: 0,
+          openCount: 0,
+          totalRows: 0,
+          page: null,
+          pageSize: 50,
+        }),
+      ),
+      http.get('*/api/quotes/responsibles', () => HttpResponse.json([])),
+    );
+    render(<SignedIn signOut={() => undefined} />);
+    expect(await screen.findByRole('heading', { name: 'Henüz teklif yok' })).toBeInTheDocument();
+    window.location.hash = '';
+  });
+
   it('opens the pipeline at its address and follows the menu back', async () => {
     window.location.hash = '#/teklifler';
     server.use(

@@ -118,6 +118,7 @@ public sealed class Customer
         return builder.ToString();
     }
 
-    private static List<string> CleanTags(IReadOnlyList<string> tags) =>
-        tags.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+    /// <summary>A JSON body may carry null inside the list whatever the annotation says: it is no tag.</summary>
+    private static List<string> CleanTags(IReadOnlyList<string?> tags) =>
+        tags.OfType<string>().Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.Ordinal).ToList();
 }

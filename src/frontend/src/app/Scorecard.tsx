@@ -36,8 +36,21 @@ function isCard(data: unknown): data is Card {
   );
 }
 
-/** Any failure, and no answer in time, is the same error to the user (AC-6). */
-async function askScorecard(signal: AbortSignal): Promise<State> {
+/** The identity alone: true whatever the scorecard holds (review 0005, L-8). */
+function isIdentity(data: unknown): data is Identity {
+  if (typeof data !== 'object' || data === null) {
+    return false;
+  }
+  const card = data as Record<string, unknown>;
+  return (
+    typeof card.organizationName === 'string' &&
+    typeof card.userName === 'string' &&
+    typeof card.role === 'string'
+  );
+}
+
+/** The raw answer, or undefined for any failure and for no answer in time. */
+async function fetchScorecard(signal: AbortSignal): Promise<unknown> {
   // A plain timer, not AbortSignal.timeout: the limit must also stop a request that never answers.
   const late = new AbortController();
   const timer = setTimeout(() => late.abort(), TIMEOUT_MS);
@@ -45,21 +58,27 @@ async function askScorecard(signal: AbortSignal): Promise<State> {
     const { data } = await api.GET('/api/scorecard', {
       signal: AbortSignal.any([signal, late.signal]),
     });
-    return isCard(data) ? { kind: 'empty', card: data } : { kind: 'error' };
+    return data;
   } catch {
-    return { kind: 'error' };
+    return undefined;
   } finally {
     clearTimeout(timer);
   }
 }
 
+/** Any failure, and no answer in time, is the same error to the user (AC-6). */
+async function askScorecard(signal: AbortSignal): Promise<State> {
+  const data = await fetchScorecard(signal);
+  return isCard(data) ? { kind: 'empty', card: data } : { kind: 'error' };
+}
+
 /** Who is signed in, for a page other than the scorecard (spec 0005: the pipeline needs the role). */
 export async function askIdentity(signal: AbortSignal): Promise<Identity | null> {
-  const state = await askScorecard(signal);
-  if (state.kind !== 'empty') {
+  const data = await fetchScorecard(signal);
+  if (!isIdentity(data)) {
     return null;
   }
-  const { organizationName, userName, role } = state.card;
+  const { organizationName, userName, role } = data;
   return { organizationName, userName, role };
 }
 

@@ -35,6 +35,9 @@ public sealed record PersonResponse(Guid Id, string Name, string Role);
 /// </summary>
 internal static class QuotePipelineEndpoints
 {
+    /// <summary>50 rows a page: far beyond any organization's quotes, and the offset stays small.</summary>
+    private const int MaxPage = 100_000;
+
     public static void MapQuotePipeline(this IEndpointRouteBuilder routes)
     {
         var customers = routes.MapGroup("/api/customers").RequireAuthorization()
@@ -103,6 +106,11 @@ internal static class QuotePipelineEndpoints
         IDispatcher dispatcher, [FromQuery] string? state, [FromQuery] string? period, [FromQuery] Guid? responsible,
         [FromQuery] int? page, CancellationToken cancellationToken)
     {
+        if (page is < 1 or > MaxPage)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "page: 1 to 100000");
+        }
+
         if (!Enum.TryParse<StateFilter>(state ?? nameof(StateFilter.Open), ignoreCase: true, out var stateFilter)
             || !Enum.IsDefined(stateFilter)
             || !Enum.TryParse<PeriodFilter>(period ?? nameof(PeriodFilter.All), ignoreCase: true, out var periodFilter)
@@ -163,7 +171,7 @@ internal static class QuotePipelineEndpoints
         return result.IsSuccess ? TypedResults.NoContent() : Problem(result.Error!);
     }
 
-    /// <summary>A name taken by a concurrent request: refused, without the card (the transaction is spent).</summary>
+    /// <summary>A name taken by a concurrent request whose card cannot be read: refused without a card.</summary>
     private static ProblemHttpResult DuplicateWithoutCard() => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict);
 
     private static CustomerResponse Card(CustomerCard card) => new(card.Id, card.Name, card.Contact, card.Tags);

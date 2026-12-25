@@ -37,7 +37,8 @@ internal sealed class PipelineStore(AppDbContext db, ITenantContext tenant) : IP
 
     /// <summary>
     /// The name is checked before the write, so the existing card can be returned; the unique index
-    /// catches a concurrent request in between (then the transaction is spent and no card is read).
+    /// catches a concurrent request in between. EF Core wraps the save in a savepoint, so the request's
+    /// transaction stays usable after the refusal and the winner's card is read (PipelineStoreTests).
     /// </summary>
     private async Task<(CustomerSave Outcome, Customer? Existing)> SaveCardAsync(Customer customer, CancellationToken cancellationToken)
     {
@@ -60,7 +61,9 @@ internal sealed class PipelineStore(AppDbContext db, ITenantContext tenant) : IP
         })
         {
             db.ChangeTracker.Clear();
-            return (CustomerSave.DuplicateName, null);
+            var winner = await db.Customers.AsNoTracking()
+                .SingleOrDefaultAsync(c => c.NormalizedName == customer.NormalizedName, cancellationToken);
+            return (CustomerSave.DuplicateName, winner);
         }
     }
 

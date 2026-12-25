@@ -37,7 +37,12 @@ export function NewQuoteDialog({
 
   if (creating !== null) {
     return (
-      <Dialog title={strings.quotes.customer.newTitle} onClose={() => setCreating(null)}>
+      // Its own key: a fresh dialog moves focus into the form (review 0005, M-1).
+      <Dialog
+        key="customer"
+        title={strings.quotes.customer.newTitle}
+        onClose={() => setCreating(null)}
+      >
         <CustomerForm
           initialName={creating}
           onSaved={(card) => {
@@ -82,7 +87,7 @@ export function NewQuoteDialog({
   }
 
   return (
-    <Dialog title={text.title} onClose={onClose}>
+    <Dialog key="quote" title={text.title} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         <Field id="teklif-musteri" label={text.customer} error={errors.customer}>
           {(props) =>
@@ -90,7 +95,7 @@ export function NewQuoteDialog({
               <div className="picked">
                 <input {...props} readOnly value={customer.name} />
                 <button type="button" className="secondary" onClick={() => setCustomer(null)}>
-                  {strings.quotes.customer.cancel}
+                  {text.changeCustomer}
                 </button>
               </div>
             ) : (

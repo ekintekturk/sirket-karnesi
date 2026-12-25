@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { shortAmount } from '../../shared/money';
 import { strings } from '../../shared/strings.tr';
 import { NewQuoteDialog } from './NewQuoteDialog';
@@ -34,7 +34,6 @@ export function Pipeline({ role }: { role: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const heading = useRef<HTMLHeadingElement>(null);
 
   const viewer = role === 'Viewer';
   const mayOpen = role === 'Owner' || role === 'Sales';
@@ -85,6 +84,11 @@ export function Pipeline({ role }: { role: string }) {
 
   const change = (next: Partial<Filters>) => setFilters({ ...filters, page: 1, ...next });
   const page = state.kind === 'ready' ? state.page : null;
+  // The first-use message only when no filter can be hiding a quote (review 0005, L-1).
+  const unfiltered =
+    filters.state === initial.state &&
+    filters.period === initial.period &&
+    filters.responsible === initial.responsible;
   const pages = page?.page
     ? Math.max(1, Math.ceil(Number(page.totalRows) / Number(page.pageSize)))
     : 1;
@@ -93,7 +97,7 @@ export function Pipeline({ role }: { role: string }) {
     <div className="pipeline">
       <div className="pipeline-head">
         <div>
-          <h1 ref={heading} tabIndex={-1}>
+          <h1>
             {role === 'Sales' ? text.openTotalSales : text.openTotal} —{' '}
             {page ? shortAmount(amountOf(page.openTotal)) : '…'}
           </h1>
@@ -147,7 +151,10 @@ export function Pipeline({ role }: { role: string }) {
 
       {state.kind === 'loading' && (
         <div role="status" className="panel panel-loading">
-          {text.loading}
+          <p>{text.loading}</p>
+          <div className="bar bar-short" />
+          <div className="bar bar-medium" />
+          <div className="bar bar-block" />
         </div>
       )}
 
@@ -161,7 +168,11 @@ export function Pipeline({ role }: { role: string }) {
         </section>
       )}
 
-      {page && page.rows.length === 0 && (
+      {page && page.rows.length === 0 && !unfiltered && (
+        <p className="panel panel-nomatch">{text.noMatch}</p>
+      )}
+
+      {page && page.rows.length === 0 && unfiltered && (
         <section className="panel panel-empty">
           <h2>{text.empty.title}</h2>
           <p>{text.empty.text}</p>
@@ -194,18 +205,18 @@ export function Pipeline({ role }: { role: string }) {
               </thead>
               <tbody>
                 {page.rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    aria-selected={row.id === selected}
-                    className={row.id === selected ? 'selected' : ''}
-                  >
+                  <tr key={row.id} className={row.id === selected ? 'selected' : ''}>
                     <td>
                       <button
                         type="button"
                         className="row-link"
+                        aria-current={row.id === selected ? 'true' : undefined}
                         onClick={() => setSelected(row.id)}
                       >
                         {row.title}
+                        {row.id === selected && (
+                          <span className="visually-hidden">, {text.detail.selected}</span>
+                        )}
                       </button>
                       <div className="row-sub">
                         {row.number} · R{row.currentRevision}

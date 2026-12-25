@@ -59,7 +59,10 @@ describe('NewQuoteDialog', () => {
       scopeNote: '60 gün teslim',
       responsibleUserId: null,
     });
-    expect(screen.getByRole('row', { selected: true })).toHaveTextContent('Depo Otomasyon Sistemi');
+    expect(screen.getByRole('button', { name: /Depo Otomasyon Sistemi.*seçili/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
   });
 
   it('creates a customer in place', async () => {
@@ -170,6 +173,44 @@ describe('NewQuoteDialog', () => {
         .getAllByRole('option')
         .map((o) => o.textContent),
     ).toEqual(['Varsayılan: teklifi açan kişi', 'Ayşe Yılmaz', 'Aslı Demir']);
+  });
+
+  it('moves focus into the customer form and back, and Escape still works', async () => {
+    server.use(
+      http.get('*/api/customers', () => HttpResponse.json([])),
+      ...standard(),
+    );
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByLabelText('Müşteri'), 'Doruk');
+    await user.click(await within(dialog).findByRole('button', { name: /yeni müşteri oluştur/ }));
+
+    const form = screen.getByRole('dialog', { name: 'Yeni müşteri' });
+    expect(within(form).getByLabelText('Unvan')).toHaveFocus();
+    for (let i = 0; i < 8; i++) {
+      await user.tab();
+      expect(form).toContainElement(document.activeElement as HTMLElement);
+    }
+    await user.keyboard('{Escape}');
+    const back = screen.getByRole('dialog', { name: 'Yeni Teklif' });
+    expect(back).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('names the two cancel buttons apart', async () => {
+    server.use(
+      http.get('*/api/customers', () => HttpResponse.json([vega])),
+      ...standard(),
+    );
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByLabelText('Müşteri'), 'vega');
+    const suggestion = await within(dialog).findByRole('button', { name: /Vega Lojistik/ });
+    expect(within(dialog).getByLabelText('Müşteri')).not.toHaveAttribute('role');
+    expect(within(dialog).queryByRole('listbox')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('status')).toHaveTextContent('1 müşteri bulundu');
+    await user.click(suggestion);
+    expect(within(dialog).getByRole('button', { name: 'Müşteriyi değiştir' })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button', { name: 'Vazgeç' })).toHaveLength(1);
   });
 
   it('keeps focus inside and closes with Escape', async () => {

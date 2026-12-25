@@ -68,7 +68,4 @@ export const findCustomers = (search: string, signal: AbortSignal) =>
     api.GET('/api/customers', { params: { query: { search } }, signal: s }),
   );
 
-/** Open states: the header counts these (R5). */
-export const openStates = ['Draft', 'Sent', 'Revising'];
-
 export const amountOf = (value: number | string) => Number(value);

@@ -21,7 +21,8 @@ export function QuoteDetail({
   onChanged: () => void;
 }) {
   const [answered, setAnswered] = useState<{ key: string; detail: Detail | null } | null>(null);
-  const [handOverFailed, setHandOverFailed] = useState(false);
+  // Tied to the quote it happened on, so the next selection starts clean (review 0005, L-4).
+  const [handOverFailed, setHandOverFailed] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [handTo, setHandTo] = useState('');
   const [version, setVersion] = useState(0);
@@ -39,7 +40,7 @@ export function QuoteDetail({
 
   const current = answered?.key === `${id}#${version}` ? answered : null;
   const detail = current?.detail ?? null;
-  const failed = handOverFailed || (current !== null && current.detail === null);
+  const failed = current !== null && current.detail === null;
 
   const mayEdit = role === 'Owner' || role === 'Sales';
 
@@ -47,16 +48,21 @@ export function QuoteDetail({
     if (!handTo) {
       return;
     }
-    const { response } = await api.PUT('/api/quotes/{id}/responsible', {
-      params: { path: { id } },
-      body: { responsibleUserId: handTo },
-    });
-    if (response.ok) {
-      setHandTo('');
-      onChanged();
-    } else {
-      setHandOverFailed(true);
+    setHandOverFailed(null);
+    try {
+      const { response } = await api.PUT('/api/quotes/{id}/responsible', {
+        params: { path: { id } },
+        body: { responsibleUserId: handTo },
+      });
+      if (response.ok) {
+        setHandTo('');
+        onChanged();
+        return;
+      }
+    } catch {
+      // the network failed: the same message as a refusal
     }
+    setHandOverFailed(id);
   }
 
   if (failed) {
@@ -147,6 +153,11 @@ export function QuoteDetail({
               {text.handOverSave}
             </button>
           </div>
+          {handOverFailed === id && (
+            <p role="alert" className="field-error">
+              {text.handOverFailed}
+            </p>
+          )}
         </div>
       )}
       {editing && (

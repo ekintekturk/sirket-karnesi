@@ -213,6 +213,10 @@ main {
   padding: 28px;
 }
 
+.panel-nomatch {
+  padding: 28px;
+}
+
 .bar {
   border-radius: 6px;
   background: var(--line);

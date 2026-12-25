@@ -55,6 +55,10 @@ describe('Pipeline', () => {
 
     await user.click(screen.getByRole('button', { name: 'Depo Otomasyon Sistemi' }));
     const panel = await screen.findByRole('complementary', { name: 'Seçili teklif' });
+    expect(screen.getByRole('button', { name: /Depo Otomasyon Sistemi.*seçili/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
     expect(within(panel).getAllByText('₺395.000').length).toBeGreaterThan(0);
     expect(within(panel).getByText(/12\.11\.2026/)).toBeInTheDocument();
     expect(within(panel).getByText('Kerem Aydın', { exact: false })).toBeInTheDocument();
@@ -141,6 +145,17 @@ describe('Pipeline', () => {
     expect(screen.getAllByRole('button', { name: 'Yeni Teklif' })).toHaveLength(2);
   });
 
+  it('says no quote matches when filters hide every quote', async () => {
+    const user = userEvent.setup();
+    server.use(...standard());
+    render(<Pipeline role="Owner" />);
+    await screen.findByRole('table');
+    server.resetHandlers(...standard([], 0, 0));
+    await user.selectOptions(screen.getByLabelText('Durum:'), 'Kazanıldı');
+    expect(await screen.findByText('Bu filtrelere uyan teklif yok.')).toBeInTheDocument();
+    expect(screen.queryByText('Henüz teklif yok')).not.toBeInTheDocument();
+  });
+
   it('shows the empty state without "Yeni Teklif" for finance', async () => {
     server.use(...standard([], 0, 0));
     render(<Pipeline role="Finance" />);
@@ -154,7 +169,9 @@ describe('Pipeline', () => {
       ...standard(),
     );
     render(<Pipeline role="Owner" />);
-    expect(screen.getByRole('status')).toHaveTextContent('Teklifler yükleniyor…');
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Teklifler yükleniyor…');
+    expect(status.querySelectorAll('.bar').length).toBeGreaterThan(0);
   });
 
   it('shows the error and recovers with Yeniden dene', async () => {
@@ -189,6 +206,29 @@ describe('Pipeline', () => {
       await vi.advanceTimersByTimeAsync(1_500);
     });
     expect(await screen.findByRole('alert')).toHaveTextContent('Servise ulaşılamıyor');
+  });
+
+  it('reports a refused hand-over next to it and forgets it for the next quote', async () => {
+    const user = userEvent.setup();
+    server.use(
+      ...standard([row(), row({ id: 'q-2', title: 'Hat Modernizasyonu' })], 790000, 2),
+      http.put('*/api/quotes/:id/responsible', () => new HttpResponse(null, { status: 400 })),
+    );
+    render(<Pipeline role="Owner" />);
+    await user.click(await screen.findByRole('button', { name: /Depo Otomasyon Sistemi/ }));
+    await screen.findByText('Kerem Aydın', { exact: false });
+    await user.selectOptions(screen.getByLabelText('Sorumluyu değiştir'), 'Ayşe Yılmaz');
+    await user.click(screen.getByRole('button', { name: 'Devret' }));
+    const panel = screen.getByRole('complementary', { name: 'Seçili teklif' });
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Devir yapılamadı.');
+    expect(within(panel).getByText('Vega Lojistik')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Hat Modernizasyonu/ }));
+    await within(screen.getByRole('complementary', { name: 'Seçili teklif' })).findByText(
+      'Kerem Aydın',
+      { exact: false },
+    );
+    expect(screen.queryByText('Devir yapılamadı.')).not.toBeInTheDocument();
   });
 
   it('lets the owner hand a quote over', async () => {
