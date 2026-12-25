@@ -6,6 +6,13 @@ public sealed class Quote
     public const int TitleMaxLength = 200;
     public const decimal MaxAmount = 999_999_999_999m;
 
+    /// <summary>For the database mapping only.</summary>
+    private Quote()
+    {
+        Number = string.Empty;
+        Title = string.Empty;
+    }
+
     private Quote(Guid id, Guid tenantId, QuoteNumber number, Guid customerId, string title, decimal amount,
         Guid responsibleUserId, Guid createdByUserId, DateOnly openedOn, DateTimeOffset createdAt)
     {

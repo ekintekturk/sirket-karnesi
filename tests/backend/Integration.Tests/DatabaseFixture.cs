@@ -205,7 +205,11 @@ public sealed class DatabaseFixture : IAsyncLifetime
         """
         SELECT o::text FROM organizations o WHERE o.id = $1
         UNION ALL SELECT u::text FROM users u WHERE u.tenant_id = $1
-        UNION ALL SELECT s::text FROM sign_in_sessions s WHERE s.tenant_id = $1 ORDER BY 1
+        UNION ALL SELECT s::text FROM sign_in_sessions s WHERE s.tenant_id = $1
+        UNION ALL SELECT c::text FROM customers c WHERE c.tenant_id = $1
+        UNION ALL SELECT n::text FROM quote_number_counters n WHERE n.tenant_id = $1
+        UNION ALL SELECT q::text FROM quotes q WHERE q.tenant_id = $1
+        UNION ALL SELECT r::text FROM quote_revisions r WHERE r.tenant_id = $1 ORDER BY 1
         """, tenantId));
 
     private string ConnectionFor(string user, string password) =>

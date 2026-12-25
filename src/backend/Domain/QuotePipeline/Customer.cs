@@ -10,6 +10,14 @@ public sealed class Customer
     public const int MaxTags = 10;
     public const int TagMaxLength = 40;
 
+    /// <summary>For the database mapping only.</summary>
+    private Customer()
+    {
+        Name = string.Empty;
+        NormalizedName = string.Empty;
+        Tags = [];
+    }
+
     public Customer(Guid id, Guid tenantId, string name, string? contact, IReadOnlyList<string> tags)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(id, Guid.Empty);
