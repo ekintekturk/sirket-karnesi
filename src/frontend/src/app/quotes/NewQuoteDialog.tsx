@@ -118,7 +118,7 @@ export function NewQuoteDialog({
           )}
         </Field>
         {role === 'Owner' && (
-          <Field id="teklif-sorumlu" label={text.responsible} hint={text.responsibleHint}>
+          <Field id="teklif-sorumlu" label={text.responsible}>
             {(props) => (
               <select
                 {...props}

@@ -604,6 +604,7 @@ fieldset:disabled .primary {
 
 .table-wrap .num {
   text-align: right;
+  white-space: nowrap;
 }
 
 .table-wrap tr.selected {
@@ -675,7 +676,15 @@ fieldset:disabled .primary {
   max-width: none;
 }
 
-.detail-label {
+.detail h2,
+.detail h3,
+.detail h4,
+.detail p,
+.detail ol {
+  margin: 0;
+}
+
+.detail .detail-label {
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
