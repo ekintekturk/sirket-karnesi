@@ -66,6 +66,8 @@ public sealed class QuoteClosingTests(DatabaseFixture database)
             ("Lost", null, null, "reason"), ("Won", "Price", null, "reason"), ("Abandoned", "Other", null, "reason"),
             ("Lost", "Weather", null, "reason"), ("Lost", "1", null, "reason"), ("Lost", "Price", new string('n', 501), "note"),
             ("Sent", null, null, "outcome"), ("Kazanıldı", null, null, "outcome"),
+            ("3", null, null, "outcome"), ("Sent,Revising", null, null, "outcome"), (" Won ", null, null, "outcome"),
+            ("Lost", "Competitor, Timing", null, "reason"), ("Lost", " Price", null, "reason"),
         })
         {
             using var response = await org["asli"].CloseAsync(quote, outcome, reason, note, version);

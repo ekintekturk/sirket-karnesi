@@ -100,8 +100,7 @@ internal static class QuotePipelineEndpoints
     private static async Task<Results<Ok<QuoteChangedResponse>, ProblemHttpResult>> CloseAsync(
         IDispatcher dispatcher, Guid id, CloseRequest body, CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<QuoteState>(body.Outcome, ignoreCase: false, out var outcome) || !outcome.IsClosed()
-            || !Enum.IsDefined(outcome))
+        if (!TryName<QuoteState>(body.Outcome, out var outcome) || !outcome.IsClosed())
         {
             return Problem(new Error("validation", "outcome: Won, Lost or Abandoned"));
         }
@@ -109,8 +108,7 @@ internal static class QuotePipelineEndpoints
         LossReason? reason = null;
         if (body.Reason is not null)
         {
-            if (!Enum.TryParse<LossReason>(body.Reason, ignoreCase: false, out var parsed) || !Enum.IsDefined(parsed)
-                || int.TryParse(body.Reason, out _))
+            if (!TryName<LossReason>(body.Reason, out var parsed))
             {
                 return Problem(new Error("validation", "reason: Price, Competitor, Timing or Other"));
             }
@@ -120,6 +118,26 @@ internal static class QuotePipelineEndpoints
 
         return Changed(await dispatcher.SendAsync(
             new CloseQuoteCommand(id, outcome, reason, body.Note, body.Version), cancellationToken));
+    }
+
+    /// <summary>
+    /// The exact name only (trap T20): Enum.TryParse would also take numbers, spaces and comma lists,
+    /// OR-ing a list into one value.
+    /// </summary>
+    private static bool TryName<T>(string? value, out T result)
+        where T : struct, Enum
+    {
+        foreach (var candidate in Enum.GetValues<T>())
+        {
+            if (string.Equals(candidate.ToString(), value, StringComparison.Ordinal))
+            {
+                result = candidate;
+                return true;
+            }
+        }
+
+        result = default;
+        return false;
     }
 
     private static Results<Ok<QuoteChangedResponse>, ProblemHttpResult> Changed(Result<QuoteChanged> result) =>
