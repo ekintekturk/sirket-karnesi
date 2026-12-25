@@ -1,4 +1,7 @@
+using System.Net;
+using System.Net.Http.Json;
 using Npgsql;
+using SirketKarnesi.Api;
 using Shouldly;
 using Xunit;
 
@@ -104,6 +107,68 @@ public sealed class QuotePipelineIsolationTests(DatabaseFixture database)
 
         (await database.AsRuntimeAsync(a.Tenant.Id, c => c.RunAsync(sql, b.Tenant.Id))).ShouldBe(0);
         (await database.SnapshotAsync(b.Tenant.Id)).ShouldBe(before);
+    }
+
+    /// <summary>AC-9: B's ids on every operation of A answer exactly like ids that do not exist.</summary>
+    [Fact]
+    public async Task Foreign_ids_are_not_found_on_every_endpoint()
+    {
+        await using var api = new TestApi(database);
+        var a = await PipelineWorld.CreateAsync(database, api, "İzolasyon A", "owner:Owner");
+        var b = await PipelineWorld.CreateAsync(database, api, "İzolasyon B", "owner:Owner", "asli:Sales");
+        var bCustomer = await b["owner"].AddCustomerAsync("Gizli Müşteri B");
+        var bQuote = await b["owner"].OpenQuoteAsync(bCustomer.Id);
+        var aCustomer = await a["owner"].AddCustomerAsync("Vega A");
+        var aQuote = await a["owner"].OpenQuoteAsync(aCustomer.Id);
+        var before = await database.SnapshotAsync(b.Id);
+        var missing = Guid.CreateVersion7();
+
+        IEnumerable<(string Name, Func<Guid, HttpRequestMessage> Request)> operations =
+        [
+            ("read quote", id => new(HttpMethod.Get, $"/api/quotes/{id}")),
+            ("edit customer", id => new(HttpMethod.Put, $"/api/customers/{id}") { Content = JsonContent.Create(new CustomerRequest("Ele geçti", null, null)) }),
+            ("open for customer", id => new(HttpMethod.Post, "/api/quotes") { Content = JsonContent.Create(new OpenQuoteRequest(id, "T", 1000m, null, null)) }),
+            ("hand over quote", id => new(HttpMethod.Put, $"/api/quotes/{id}/responsible") { Content = JsonContent.Create(new HandOverRequest(a["owner"].UserId)) }),
+            ("hand over to user", id => new(HttpMethod.Put, $"/api/quotes/{aQuote.Id}/responsible") { Content = JsonContent.Create(new HandOverRequest(id)) }),
+            ("open for user", id => new(HttpMethod.Post, "/api/quotes") { Content = JsonContent.Create(new OpenQuoteRequest(aCustomer.Id, "T", 1000m, null, id)) }),
+        ];
+        var foreignIds = new Dictionary<string, Guid>
+        {
+            ["read quote"] = bQuote.Id, ["edit customer"] = bCustomer.Id, ["open for customer"] = bCustomer.Id,
+            ["hand over quote"] = bQuote.Id, ["hand over to user"] = b["asli"].UserId, ["open for user"] = b["asli"].UserId,
+        };
+
+        foreach (var (name, request) in operations)
+        {
+            using var foreign = await a["owner"].Client.SendAsync(request(foreignIds[name]), PipelineWorld.Token);
+            using var absent = await a["owner"].Client.SendAsync(request(missing), PipelineWorld.Token);
+            foreign.StatusCode.ShouldBe(HttpStatusCode.NotFound, name);
+            absent.StatusCode.ShouldBe(HttpStatusCode.NotFound, name);
+            var text = await foreign.ProblemTextAsync();
+            text.ShouldBe(await absent.ProblemTextAsync(), name);
+            text.ShouldNotContain("Gizli");
+        }
+
+        (await database.SnapshotAsync(b.Id)).ShouldBe(before);
+    }
+
+    [Fact]
+    public async Task Nothing_foreign_in_list_header_or_search()
+    {
+        await using var api = new TestApi(database);
+        var a = await PipelineWorld.CreateAsync(database, api, "Görünmez A", "owner:Owner");
+        var b = await PipelineWorld.CreateAsync(database, api, "Görünmez B", "owner:Owner");
+        var bCustomer = await b["owner"].AddCustomerAsync("Ortak Ad Gizli");
+        await b["owner"].OpenQuoteAsync(bCustomer.Id, 900_000m);
+
+        var page = await a["owner"].ListAsync("?state=all");
+        (page.Rows.Count, page.OpenTotal, page.OpenCount, page.TotalRows).ShouldBe((0, 0m, 0, 0));
+        (await a["owner"].Client.GetFromJsonAsync<List<CustomerResponse>>("/api/customers?search=gizli", PipelineWorld.Token))!
+            .ShouldBeEmpty();
+        (await a["owner"].Client.GetFromJsonAsync<List<PersonResponse>>("/api/quotes/responsibles", PipelineWorld.Token))!
+            .Select(p => p.Id).ShouldBe([a["owner"].UserId]);
+
+        await a["owner"].AddCustomerAsync("Ortak Ad Gizli"); // the same name is free in A
     }
 
     private sealed record Member(TestTenant Tenant, Guid UserId);

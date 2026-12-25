@@ -185,6 +185,7 @@ public sealed class DependencyRuleTests
                 "DatabaseProbe.cs", // SELECT 1, no tenant data
                 "DependencyInjection.cs", // builds the data source for EF Core
                 "OrganizationStore.cs", // recognizes unique violations
+                "PipelineStore.cs", // recognizes unique and foreign-key violations (spec 0005)
                 "SignInLookup.cs", // the sign-in exception: a database function, no tenant (ADR 0002)
                 "Telemetry.cs", // spans
             ]);
