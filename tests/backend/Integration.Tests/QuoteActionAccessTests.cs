@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
+using SirketKarnesi.Application.Identity;
 using Xunit;
 
 namespace SirketKarnesi.Integration.Tests;
@@ -67,8 +69,18 @@ public sealed class QuoteActionAccessTests(DatabaseFixture database)
         var customer = await org["owner"].AddCustomerAsync("Vega Lojistik");
         var (quote, version) = await org["owner"].SentQuoteAsync(customer.Id);
         var before = await database.SnapshotAsync(org.Id);
+        var valid = org["owner"].Client.DefaultRequestHeaders.Authorization!.Parameter!;
+        var tokens = api.Services.GetRequiredService<ITokenIssuer>();
+        var expired = tokens.IssueAccess(org["owner"].UserId, org.Id, Domain.Tenancy.Role.Owner,
+            TimeProvider.System.GetUtcNow().AddMinutes(-16)).Token;
+        var parts = valid.Split('.');
+        parts[2] = new string(parts[2].Reverse().ToArray());
+        var altered = string.Join('.', parts);
 
-        foreach (var header in new AuthenticationHeaderValue?[] { null, new("Bearer", "bozuk.jeton.degeri") })
+        foreach (var header in new AuthenticationHeaderValue?[]
+        {
+            null, new("Bearer", "bozuk.jeton.degeri"), new("Bearer", expired), new("Bearer", altered),
+        })
         {
             var stranger = new PipelineMember(Guid.Empty, Domain.Tenancy.Role.Owner, "x@ornek.test", api.Client("198.18.250.1"));
             stranger.Client.DefaultRequestHeaders.Authorization = header;
