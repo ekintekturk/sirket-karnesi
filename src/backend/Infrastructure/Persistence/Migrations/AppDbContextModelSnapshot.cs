@@ -138,6 +138,18 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by_user_id");
+
+                    b.Property<DateOnly?>("ClosedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("closed_on");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -154,6 +166,11 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("customer_id");
 
+                    b.Property<string>("LossReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("loss_reason");
+
                     b.Property<string>("Number")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -163,6 +180,11 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("OpenedOn")
                         .HasColumnType("date")
                         .HasColumnName("opened_on");
+
+                    b.Property<string>("OutcomeNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("outcome_note");
 
                     b.Property<Guid>("ResponsibleUserId")
                         .HasColumnType("uuid")
@@ -188,6 +210,10 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("title");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
                     b.Property<int>("Year")
                         .HasColumnType("integer")
                         .HasColumnName("year");
@@ -197,6 +223,12 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("TenantId", "Id")
                         .HasName("ak_quotes_tenant_id_id");
+
+                    b.HasIndex("TenantId", "ClosedByUserId")
+                        .HasDatabaseName("ix_quotes_tenant_id_closed_by_user_id");
+
+                    b.HasIndex("TenantId", "ClosedOn")
+                        .HasDatabaseName("ix_quotes_tenant_id_closed_on");
 
                     b.HasIndex("TenantId", "CreatedByUserId")
                         .HasDatabaseName("ix_quotes_tenant_id_created_by_user_id");
@@ -216,6 +248,12 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
 
                     b.ToTable("quotes", null, t =>
                         {
+                            t.HasCheckConstraint("ck_quotes_closing", "(state IN ('Won', 'Lost', 'Abandoned')) = (closed_on IS NOT NULL AND closed_at IS NOT NULL AND closed_by_user_id IS NOT NULL) AND (state IN ('Won', 'Lost', 'Abandoned') OR (closed_on IS NULL AND closed_at IS NULL AND closed_by_user_id IS NULL AND outcome_note IS NULL))");
+
+                            t.HasCheckConstraint("ck_quotes_loss_reason", "(state = 'Lost') = (loss_reason IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_quotes_loss_reason_value", "loss_reason IN ('Price', 'Competitor', 'Timing', 'Other')");
+
                             t.HasCheckConstraint("ck_quotes_state", "state IN ('Draft', 'Sent', 'Revising', 'Won', 'Lost', 'Abandoned')");
                         });
                 });
@@ -390,6 +428,13 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_quotes_organizations_tenant_id");
+
+                    b.HasOne("SirketKarnesi.Domain.Tenancy.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ClosedByUserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_quotes_users_closed_by");
 
                     b.HasOne("SirketKarnesi.Domain.Tenancy.User", null)
                         .WithMany()

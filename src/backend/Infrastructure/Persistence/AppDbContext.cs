@@ -99,8 +99,20 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
 
         modelBuilder.Entity<Quote>(quote =>
         {
-            quote.ToTable("quotes", table => table.HasCheckConstraint(
-                "ck_quotes_state", "state IN ('Draft', 'Sent', 'Revising', 'Won', 'Lost', 'Abandoned')"));
+            quote.ToTable("quotes", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_quotes_state", "state IN ('Draft', 'Sent', 'Revising', 'Won', 'Lost', 'Abandoned')");
+                table.HasCheckConstraint(
+                    "ck_quotes_loss_reason", "(state = 'Lost') = (loss_reason IS NOT NULL)");
+                table.HasCheckConstraint(
+                    "ck_quotes_closing", "(state IN ('Won', 'Lost', 'Abandoned')) = "
+                        + "(closed_on IS NOT NULL AND closed_at IS NOT NULL AND closed_by_user_id IS NOT NULL) "
+                        + "AND (state IN ('Won', 'Lost', 'Abandoned') OR (closed_on IS NULL AND closed_at IS NULL "
+                        + "AND closed_by_user_id IS NULL AND outcome_note IS NULL))");
+                table.HasCheckConstraint(
+                    "ck_quotes_loss_reason_value", "loss_reason IN ('Price', 'Competitor', 'Timing', 'Other')");
+            });
             quote.HasKey(q => q.Id);
             quote.Property(q => q.Id).ValueGeneratedNever();
             quote.HasAlternateKey(q => new { q.TenantId, q.Id }).HasName("ak_quotes_tenant_id_id");
@@ -108,6 +120,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
             quote.Property(q => q.Title).HasMaxLength(Quote.TitleMaxLength);
             quote.Property(q => q.State).HasConversion<string>().HasMaxLength(20);
             quote.Property(q => q.Amount).HasPrecision(18, 2);
+            quote.Property(q => q.LossReason).HasConversion<string>().HasMaxLength(20);
+            quote.Property(q => q.OutcomeNote).HasMaxLength(Quote.OutcomeNoteMaxLength);
             quote.HasIndex(q => new { q.TenantId, q.Number }).IsUnique().HasDatabaseName("ux_quotes_tenant_id_number");
             quote.HasIndex(q => new { q.TenantId, q.State, q.OpenedOn });
             quote.HasOne<Organization>().WithMany().HasForeignKey(q => q.TenantId).OnDelete(DeleteBehavior.Restrict);
@@ -126,6 +140,12 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
                 .HasPrincipalKey(u => new { u.TenantId, u.Id })
                 .HasConstraintName("fk_quotes_users_created_by")
                 .OnDelete(DeleteBehavior.Restrict);
+            quote.HasOne<User>().WithMany()
+                .HasForeignKey(q => new { q.TenantId, q.ClosedByUserId })
+                .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                .HasConstraintName("fk_quotes_users_closed_by")
+                .OnDelete(DeleteBehavior.Restrict);
+            quote.HasIndex(q => new { q.TenantId, q.ClosedOn });
             quote.HasQueryFilter(q => q.TenantId == CurrentTenantId);
         });
 
