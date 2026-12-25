@@ -1,6 +1,6 @@
 # Spec 0005 — Customers, opening a quote and the quote pipeline
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
 - Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-25
