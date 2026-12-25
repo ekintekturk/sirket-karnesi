@@ -642,10 +642,14 @@ fieldset:disabled .primary {
   letter-spacing: 0.02em;
 }
 
-.badge-sent,
-.badge-revising {
+.badge-sent {
   background: #dbeafe;
   color: #1d4ed8;
+}
+
+.badge-revising {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .badge-won {

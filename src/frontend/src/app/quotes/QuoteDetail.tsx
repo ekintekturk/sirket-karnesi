@@ -146,9 +146,9 @@ export function QuoteDetail({
             {text.closedBy(shortDate(String(result.closedOn)), result.closedByName)}
           </p>
           {result.note && <p>{text.note(result.note)}</p>}
-          <p className="field-hint">{text.closedHint}</p>
         </div>
       )}
+      {result && <p className="field-hint">{text.closedHint}</p>}
       {mayAct && (
         <div className="detail-actions">
           <button type="button" className="primary" onClick={() => setActing('revise')}>
