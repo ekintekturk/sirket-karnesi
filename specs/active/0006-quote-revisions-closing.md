@@ -3,7 +3,7 @@
 - Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
-- Self-critique: pending
+- Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-25
 
 ## Intent
 Second half of the quote pipeline (split from 0005, human, 2026-12-25). When the price or the
@@ -31,7 +31,9 @@ e-mail.
   "Gönder" only marks the quote; no e-mail is sent and no link is made.
 - **R3** Closing records the result and the closing day in the organization's time zone. KAYBEDİLDİ
   requires one reason — fiyat, rakip, zamanlama, diğer — and takes an optional note of at most 500
-  characters; KAZANILDI and VAZGEÇİLDİ take an optional note and refuse a reason.
+  characters; KAZANILDI and VAZGEÇİLDİ take an optional note and refuse a reason. Winning asks for
+  no amount: the contract amount is the latest revision's. The detail shows each revision's day,
+  and a closed quote's closing day and the user who closed it.
 - **R4** Two actions on the same quote at the same moment (for example the owner closes it while
   the salesperson adds a revision): the first wins; the later one is refused as "the quote has
   changed" and changes nothing, and the page says "Teklif bu arada değişti; sayfayı yenileyin."
@@ -40,7 +42,9 @@ e-mail.
   the number won and lost, the win rate by count — won / (won + lost) — and by amount — the won
   quotes' latest amounts over the won and lost quotes' latest amounts. VAZGEÇİLDİ counts in
   neither. With no won or lost quote the rates show "—". The figures follow the user's role (Sales:
-  their own quotes) and the responsible filter, not the state or period filters.
+  their own quotes) and the responsible filter, not the state or period filters. The 0005 state
+  filter stays as it is: "Açık" hides closed quotes; they show under "Kazanıldı", "Kaybedildi",
+  "Vazgeçildi" or "Tümü".
 - **R6** Who may act follows 0005: Owner on every quote, Sales on the quotes they are responsible
   for (others' quotes do not exist for them), Finance and Viewer never. Finance sees the results
   and the figures.
@@ -76,7 +80,8 @@ e-mail.
 - Sensitive area: Tenant isolation (human, 2026-12-25): new columns and rows on the quote tables,
   revisions that stay insert-only for the application role, and actions racing on one quote.
   Identity & access is not touched (the authorization pipeline does not change; B-28 stays
-  deferred).
+  deferred, so Finance or Viewer sending an invalid body may still get 400 before 403; AC-8 tests
+  valid bodies). The revisions table's insert-only grant comes from 0005; AC-2 proves it holds.
 - Volume and limits as 0005; a request waits at most 10 seconds before the error state.
 - Out of scope: job from a won quote ("İşler ve Gelir"); public quote link; PDF; e-mail; undoing a
   result; deleting a revision or a quote; reasons other than the four codes.
