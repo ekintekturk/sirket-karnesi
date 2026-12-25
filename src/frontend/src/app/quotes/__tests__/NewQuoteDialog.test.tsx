@@ -122,6 +122,26 @@ describe('NewQuoteDialog', () => {
     expect(within(back).getByLabelText('Müşteri')).toHaveValue('Vega Lojistik');
   });
 
+  it('offers the existing card in the footer', async () => {
+    server.use(
+      http.get('*/api/customers', () => HttpResponse.json([])),
+      http.post('*/api/customers', () => HttpResponse.json(vega, { status: 409 })),
+      ...standard(),
+    );
+    const { user, dialog } = await openDialog();
+    await user.type(within(dialog).getByLabelText('Müşteri'), 'Vega Lojistik');
+    await user.click(await within(dialog).findByRole('button', { name: /yeni müşteri oluştur/ }));
+    const form = screen.getByRole('dialog', { name: 'Yeni müşteri' });
+    await user.click(within(form).getByRole('button', { name: 'Müşteriyi oluştur' }));
+
+    const offer = await within(form).findByRole('button', { name: 'Var olanı seç: Vega Lojistik' });
+    const footer = within(form).getByRole('button', { name: 'Vazgeç' }).parentElement;
+    expect(footer).toContainElement(offer);
+    expect(footer).toContainElement(
+      within(form).getByRole('button', { name: 'Müşteriyi oluştur' }),
+    );
+  });
+
   it('shows each error at its field', async () => {
     const post = vi.fn();
     server.use(

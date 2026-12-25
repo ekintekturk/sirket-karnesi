@@ -69,3 +69,53 @@ export const findCustomers = (search: string, signal: AbortSignal) =>
   );
 
 export const amountOf = (value: number | string) => Number(value);
+
+/** Spec 0006: an action's outcome; a conflict (409) means the quote changed or is closed. */
+export type ActionAnswer =
+  { kind: 'ok' } | { kind: 'conflict' } | { kind: 'invalid'; detail: string } | { kind: 'failed' };
+
+async function act(
+  ask: () => Promise<{ response: Response; error?: unknown }>,
+): Promise<ActionAnswer> {
+  try {
+    const { response, error } = await ask();
+    if (response.ok) {
+      return { kind: 'ok' };
+    }
+    if (response.status === 409) {
+      return { kind: 'conflict' };
+    }
+    if (response.status === 400) {
+      const detail = (error as { detail?: string } | undefined)?.detail ?? '';
+      return { kind: 'invalid', detail };
+    }
+  } catch {
+    // the network failed
+  }
+  return { kind: 'failed' };
+}
+
+export const reviseQuote = (id: string, amount: number, scopeNote: string, version: number) =>
+  act(() =>
+    api.POST('/api/quotes/{id}/revisions', {
+      params: { path: { id } },
+      body: { amount, scopeNote: scopeNote.trim() || null, version },
+    }),
+  );
+
+export const sendQuote = (id: string, version: number) =>
+  act(() => api.POST('/api/quotes/{id}/send', { params: { path: { id } }, body: { version } }));
+
+export const closeQuote = (
+  id: string,
+  outcome: string,
+  reason: string | null,
+  note: string,
+  version: number,
+) =>
+  act(() =>
+    api.POST('/api/quotes/{id}/close', {
+      params: { path: { id } },
+      body: { outcome, reason, note: note.trim() || null, version },
+    }),
+  );

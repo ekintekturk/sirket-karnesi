@@ -64,6 +64,46 @@ describe('Pipeline', () => {
     expect(within(panel).getByText('Kerem Aydın', { exact: false })).toBeInTheDocument();
   });
 
+  it('shows the quarter figures and a dash with none', async () => {
+    const figures = (
+      won: number,
+      lost: number,
+      byCount: number | null,
+      byAmount: number | null,
+    ) => ({
+      year: 2026,
+      quarter: 4,
+      won,
+      lost,
+      winRateByCount: byCount,
+      winRateByAmount: byAmount,
+    });
+    server.use(
+      http.get('*/api/quotes', () =>
+        HttpResponse.json({ ...pageOf([row()], 395000, 1), figures: figures(6, 2, 0.75, 0.68) }),
+      ),
+      ...standard(),
+    );
+    const { unmount } = render(<Pipeline role="Owner" />);
+    expect(
+      await screen.findByText(
+        /bu çeyrek kazanılan 6 · kaybedilen 2 · kazanma oranı %75 \(tutar bazında %68\)/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 açık')).toBeInTheDocument();
+    unmount();
+
+    server.use(
+      http.get('*/api/quotes', () =>
+        HttpResponse.json({ ...pageOf([row()], 395000, 1), figures: figures(0, 0, null, null) }),
+      ),
+    );
+    render(<Pipeline role="Owner" />);
+    expect(
+      await screen.findByText(/kazanılan 0 · kaybedilen 0 · kazanma oranı — \(tutar bazında —\)/),
+    ).toBeInTheDocument();
+  });
+
   it('sends the filters to the service', async () => {
     const user = userEvent.setup();
     const asked: string[] = [];

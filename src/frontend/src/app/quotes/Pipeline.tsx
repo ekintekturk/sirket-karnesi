@@ -14,6 +14,15 @@ import {
 import { QuoteDetail } from './QuoteDetail';
 
 const text = strings.quotes;
+const percentFormat = new Intl.NumberFormat('tr-TR', {
+  style: 'percent',
+  maximumFractionDigits: 0,
+});
+
+/** Spec 0006, R5: "%75"; no won or lost quote this quarter → "—". */
+function percent(rate: number | string | null | undefined): string {
+  return rate == null ? text.noAge : percentFormat.format(Number(rate));
+}
 
 type State =
   | { kind: 'loading' }
@@ -101,7 +110,22 @@ export function Pipeline({ role }: { role: string }) {
             {role === 'Sales' ? text.openTotalSales : text.openTotal} —{' '}
             {page ? shortAmount(amountOf(page.openTotal)) : '…'}
           </h1>
-          {page && <p className="pipeline-sub">{text.openCount(Number(page.openCount))}</p>}
+          {page && (
+            <p className="pipeline-sub">
+              <span>{text.openCount(Number(page.openCount))}</span>
+              {page.figures && (
+                <span>
+                  {' · '}
+                  {text.figures(
+                    Number(page.figures.won),
+                    Number(page.figures.lost),
+                    percent(page.figures.winRateByCount),
+                    percent(page.figures.winRateByAmount),
+                  )}
+                </span>
+              )}
+            </p>
+          )}
         </div>
         {mayOpen && (
           <button type="button" className="primary" onClick={() => setCreating(true)}>

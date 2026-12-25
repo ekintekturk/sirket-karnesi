@@ -72,13 +72,6 @@ export function CustomerForm({
           />
         )}
       </Field>
-      {existing && (
-        <p className="field-offer">
-          <button type="button" className="secondary" onClick={() => onSaved(existing)}>
-            {text.useExisting}: {existing.name}
-          </button>
-        </p>
-      )}
       <Field id="musteri-iletisim" label={text.contact} error={errors.contact}>
         {(props) => (
           <input {...props} value={contact} onChange={(e) => setContact(e.target.value)} />
@@ -93,6 +86,11 @@ export function CustomerForm({
         </p>
       )}
       <div className="form-actions">
+        {existing && (
+          <button type="button" className="secondary" onClick={() => onSaved(existing)}>
+            {text.useExisting}: {existing.name}
+          </button>
+        )}
         <button type="button" className="secondary" onClick={onCancel}>
           {text.cancel}
         </button>

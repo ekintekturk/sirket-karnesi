@@ -66,3 +66,26 @@ export function customerErrors(input: {
   }
   return result;
 }
+
+/** Spec 0006, R1: the 0005 amount and note rules, and a revision must change something. */
+export function revisionErrors(input: {
+  amount: string;
+  scopeNote: string;
+  latestAmount: number;
+  latestNote: string;
+}): Record<string, string> {
+  const errors = strings.quotes.form.errors;
+  const result: Record<string, string> = {};
+  const amount = parseAmount(input.amount);
+  if (amount === null || amount <= 0) {
+    result.amount = errors.amount;
+  } else if (!Number.isInteger(amount) || amount > MAX_AMOUNT) {
+    result.amount = errors.amountWhole;
+  } else if (amount === input.latestAmount && input.scopeNote.trim() === input.latestNote.trim()) {
+    result.amount = strings.quotes.revise.unchanged;
+  }
+  if (input.scopeNote.length > limits.scopeNote) {
+    result.scopeNote = errors.scopeNote;
+  }
+  return result;
+}

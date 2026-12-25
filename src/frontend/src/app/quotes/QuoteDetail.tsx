@@ -2,9 +2,18 @@ import { useEffect, useState } from 'react';
 import { api } from '../../shared/api/client';
 import { fullAmount, shortDate } from '../../shared/money';
 import { strings } from '../../shared/strings.tr';
+import { CloseDialog } from './CloseDialog';
 import { CustomerForm } from './CustomerForm';
 import { Dialog } from './Dialog';
-import { type Person, type QuoteDetail as Detail, amountOf, getQuote } from './pipelineApi';
+import {
+  type ActionAnswer,
+  type Person,
+  type QuoteDetail as Detail,
+  amountOf,
+  getQuote,
+  sendQuote,
+} from './pipelineApi';
+import { ReviseDialog } from './ReviseDialog';
 
 const text = strings.quotes.detail;
 
@@ -26,6 +35,9 @@ export function QuoteDetail({
   const [editing, setEditing] = useState(false);
   const [handTo, setHandTo] = useState('');
   const [version, setVersion] = useState(0);
+  const [acting, setActing] = useState<'revise' | 'close' | null>(null);
+  // Tied to the quote it happened on, as handOverFailed (spec 0006, R4).
+  const [refused, setRefused] = useState<{ id: string; message: string } | null>(null);
 
   useEffect(() => {
     const leaving = new AbortController();
@@ -43,6 +55,21 @@ export function QuoteDetail({
   const failed = current !== null && current.detail === null;
 
   const mayEdit = role === 'Owner' || role === 'Sales';
+
+  function finished(answer: ActionAnswer) {
+    setActing(null);
+    if (answer.kind === 'ok') {
+      setRefused(null);
+      setVersion((v) => v + 1);
+      onChanged();
+      return;
+    }
+    setRefused({ id, message: answer.kind === 'conflict' ? text.conflict : text.actionFailed });
+  }
+
+  async function send(seen: number) {
+    finished(await sendQuote(id, seen));
+  }
 
   async function handOver() {
     if (!handTo) {
@@ -80,8 +107,10 @@ export function QuoteDetail({
     );
   }
 
-  const { quote, customer, revisions } = detail;
+  const { quote, customer, revisions, result } = detail;
   const last = revisions.length - 1;
+  const closed = result != null;
+  const mayAct = mayEdit && !closed;
   return (
     <aside className="panel detail" aria-labelledby="secili-teklif">
       <h2 id="secili-teklif" className="detail-label">
@@ -91,7 +120,55 @@ export function QuoteDetail({
         {quote.number} · R{quote.currentRevision}
       </p>
       <h3>{quote.title}</h3>
+      <p className="detail-state">
+        <span className={`badge badge-${quote.state.toLowerCase()}`}>
+          {strings.quotes.states[quote.state] ?? quote.state}
+        </span>{' '}
+        {text.responsible(quote.responsibleName)}
+      </p>
       <p className="detail-amount">{fullAmount(amountOf(quote.amount))}</p>
+      {refused?.id === id && (
+        <p role="alert" className="notice notice-error">
+          {refused.message}
+        </p>
+      )}
+      {result && (
+        <div className="detail-result">
+          <p>
+            <strong>
+              {text.result(
+                strings.quotes.outcomes[result.outcome] ?? result.outcome,
+                result.reason ? (strings.quotes.reasons[result.reason] ?? result.reason) : null,
+              )}
+            </strong>
+          </p>
+          <p className="field-hint">
+            {text.closedBy(shortDate(String(result.closedOn)), result.closedByName)}
+          </p>
+          {result.note && <p>{text.note(result.note)}</p>}
+          <p className="field-hint">{text.closedHint}</p>
+        </div>
+      )}
+      {mayAct && (
+        <div className="detail-actions">
+          <button type="button" className="primary" onClick={() => setActing('revise')}>
+            {text.revise}
+          </button>
+          {(quote.state === 'Draft' || quote.state === 'Revising') && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void send(Number(detail.version))}
+            >
+              {text.send}
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={() => setActing('close')}>
+            {text.close}
+          </button>
+        </div>
+      )}
+      {mayAct && quote.state === 'Draft' && <p className="field-hint">{text.draftCloses}</p>}
       <h4>{text.revisions}</h4>
       <ol className="revisions">
         {revisions.map((r, index) => (
@@ -130,7 +207,7 @@ export function QuoteDetail({
           {text.edit}
         </button>
       )}
-      {role === 'Owner' && (
+      {role === 'Owner' && !closed && (
         <div className="field">
           <label htmlFor="devir">{text.handOver}</label>
           <div className="picked">
@@ -159,6 +236,12 @@ export function QuoteDetail({
             </p>
           )}
         </div>
+      )}
+      {acting === 'revise' && (
+        <ReviseDialog detail={detail} onDone={finished} onClose={() => setActing(null)} />
+      )}
+      {acting === 'close' && (
+        <CloseDialog detail={detail} onDone={finished} onClose={() => setActing(null)} />
       )}
       {editing && (
         <Dialog title={strings.quotes.customer.editTitle} onClose={() => setEditing(false)}>
