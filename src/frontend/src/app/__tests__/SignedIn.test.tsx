@@ -36,4 +36,39 @@ describe('SignedIn', () => {
     expect(document.querySelector('.sidebar-foot')).toHaveTextContent('Örnek Mühendislik A.Ş.');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Örnek Mühendislik A.Ş.');
   });
+
+  it('opens the pipeline at its address and follows the menu back', async () => {
+    window.location.hash = '#/teklifler';
+    server.use(
+      http.get('*/api/scorecard', () =>
+        HttpResponse.json({
+          organizationName: 'Örnek Mühendislik A.Ş.',
+          userName: 'Aslı Demir',
+          role: 'Sales',
+          year: 2026,
+          month: 12,
+          isEmpty: true,
+        }),
+      ),
+      http.get('*/api/quotes', () =>
+        HttpResponse.json({
+          rows: [],
+          openTotal: 0,
+          openCount: 0,
+          totalRows: 0,
+          page: null,
+          pageSize: 50,
+        }),
+      ),
+    );
+    render(<SignedIn signOut={() => undefined} />);
+    expect(await screen.findByRole('heading', { name: 'Henüz teklif yok' })).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByText('Teklif Hattı')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Açık tekliflerim');
+
+    window.location.hash = '#/';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(await screen.findByText('Henüz karne verisi yok')).toBeInTheDocument();
+    window.location.hash = '';
+  });
 });

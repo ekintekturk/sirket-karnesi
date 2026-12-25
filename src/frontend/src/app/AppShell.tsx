@@ -5,8 +5,25 @@ import { type Identity, roleLabel } from './Scorecard';
 
 const { menu } = strings;
 
+/** The pages reached by address (spec 0005: no router package for two pages). */
+export type Page = 'scorecard' | 'quotes';
+
+const pages = [
+  {
+    page: 'scorecard' as Page,
+    href: '#/',
+    label: menu.scorecard,
+    icon: 'M4 20V10M12 20V4M20 20v-7',
+  },
+  {
+    page: 'quotes' as Page,
+    href: '#/teklifler',
+    label: menu.quotes,
+    icon: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7',
+  },
+];
+
 const upcoming = [
-  { label: menu.quotes, icon: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7' },
   { label: menu.jobs, icon: 'M3 8h18v12H3zM9 8V4h6v4' },
   { label: menu.expenses, icon: 'M3 6h18v12H3zM3 11h18' },
   { label: menu.targets, icon: 'M5 21V4h12l-2 4 2 4H5' },
@@ -25,10 +42,12 @@ export function AppShell({
   children,
   onSignOut,
   identity,
+  page = 'scorecard',
 }: {
   children: ReactNode;
   onSignOut: () => void;
   identity?: Identity | null;
+  page?: Page;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -61,12 +80,18 @@ export function AppShell({
         </div>
         <nav id="ana-menu" aria-label={menu.label} data-open={menuOpen}>
           <ul>
-            <li>
-              <a href="#icerik" aria-current="page" onClick={() => setMenuOpen(false)}>
-                <Icon path="M4 20V10M12 20V4M20 20v-7" />
-                <span>{menu.scorecard}</span>
-              </a>
-            </li>
+            {pages.map((item) => (
+              <li key={item.page}>
+                <a
+                  href={item.href}
+                  aria-current={item.page === page ? 'page' : undefined}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <Icon path={item.icon} />
+                  <span>{item.label}</span>
+                </a>
+              </li>
+            ))}
             {upcoming.map(({ label, icon }) => (
               <li key={label}>
                 <button type="button" disabled>
@@ -90,7 +115,7 @@ export function AppShell({
       </div>
       <div className="page">
         <header>
-          <span className="header-title">{menu.scorecard}</span>
+          <span className="header-title">{page === 'quotes' ? menu.quotes : menu.scorecard}</span>
           <div className="header-user">
             {identity && (
               <>

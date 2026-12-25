@@ -53,6 +53,16 @@ async function askScorecard(signal: AbortSignal): Promise<State> {
   }
 }
 
+/** Who is signed in, for a page other than the scorecard (spec 0005: the pipeline needs the role). */
+export async function askIdentity(signal: AbortSignal): Promise<Identity | null> {
+  const state = await askScorecard(signal);
+  if (state.kind !== 'empty') {
+    return null;
+  }
+  const { organizationName, userName, role } = state.card;
+  return { organizationName, userName, role };
+}
+
 export const roleLabel = (role: string) => strings.roles[role] ?? role;
 
 /** The period the service computed, as "Aralık 2026" (R2, R4: never the browser's clock). */
