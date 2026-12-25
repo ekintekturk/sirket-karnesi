@@ -228,7 +228,7 @@ describe('Pipeline', () => {
       'Kerem Aydın',
       { exact: false },
     );
-    expect(screen.queryByText('Devir yapılamadı.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Devir yapılamadı/)).not.toBeInTheDocument();
   });
 
   it('lets the owner hand a quote over', async () => {
