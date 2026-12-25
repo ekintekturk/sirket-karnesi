@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Application.Identity;
 using SirketKarnesi.Application.Pipeline;
+using SirketKarnesi.Application.QuotePipeline;
 using SirketKarnesi.Application.Scorecard;
 using SirketKarnesi.Application.SystemStatus;
 using SirketKarnesi.Application.Tenancy;
@@ -30,7 +31,23 @@ public static class DependencyInjection
         services.AddScoped<IRequestHandler<SignOutCommand, bool>, SignOutHandler>();
         services.AddScoped<IRequestHandler<GetCurrentSessionQuery, CurrentSession>, GetCurrentSessionHandler>();
         services.AddScoped<IRequestHandler<GetScorecardQuery, Scorecard.Scorecard>, GetScorecardHandler>();
+        AddQuotePipeline(services);
         return services;
+    }
+
+    private static void AddQuotePipeline(IServiceCollection services)
+    {
+        services.AddScoped<IRequestHandler<FindCustomersQuery, IReadOnlyList<CustomerCard>>, FindCustomersHandler>();
+        services.AddScoped<IRequestHandler<CreateCustomerCommand, CustomerOutcome>, CreateCustomerHandler>();
+        services.AddScoped<IValidator<CreateCustomerCommand>, CreateCustomerValidator>();
+        services.AddScoped<IRequestHandler<EditCustomerCommand, CustomerOutcome>, EditCustomerHandler>();
+        services.AddScoped<IValidator<EditCustomerCommand>, EditCustomerValidator>();
+        services.AddScoped<IRequestHandler<OpenQuoteCommand, OpenedQuote>, OpenQuoteHandler>();
+        services.AddScoped<IValidator<OpenQuoteCommand>, OpenQuoteValidator>();
+        services.AddScoped<IRequestHandler<ListQuotesQuery, QuotePage>, ListQuotesHandler>();
+        services.AddScoped<IRequestHandler<GetQuoteQuery, QuoteDetail>, GetQuoteHandler>();
+        services.AddScoped<IRequestHandler<HandOverQuoteCommand, bool>, HandOverQuoteHandler>();
+        services.AddScoped<IRequestHandler<ListResponsiblesQuery, IReadOnlyList<PipelinePerson>>, ListResponsiblesHandler>();
     }
 
     /// <summary>Commands that name their own tenant. Registered by the Cli only, never by a web host.</summary>

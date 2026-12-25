@@ -1,0 +1,26 @@
+/**
+ * Spec 0005, D2: Turkish lira. Short form in the list ("₺395 bin", "₺2,14 Mn"; never "B", which reads as
+ * billion); full form in the detail ("₺395.000").
+ */
+const full = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
+const two = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
+
+export function fullAmount(amount: number): string {
+  return `₺${full.format(amount)}`;
+}
+
+export function shortAmount(amount: number): string {
+  if (amount >= 1_000_000) {
+    return `₺${two.format(Math.floor(amount / 10_000) / 100)} Mn`;
+  }
+  if (amount >= 1_000) {
+    return `₺${full.format(Math.floor(amount / 1_000))} bin`;
+  }
+  return fullAmount(amount);
+}
+
+/** "12.11.2026" (spec 0005, gap 7). */
+export function shortDate(iso: string): string {
+  const [year, month, day] = iso.split('-');
+  return `${day}.${month}.${year}`;
+}
