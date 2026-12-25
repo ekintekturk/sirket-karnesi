@@ -1,6 +1,6 @@
 namespace SirketKarnesi.Domain.QuotePipeline;
 
-/// <summary>BR-4. This slice (spec 0005) opens quotes in Draft; the others come with spec 0006.</summary>
+/// <summary>BR-4; the moves are in <see cref="Quote"/> (spec 0006, R2).</summary>
 public enum QuoteState
 {
     Draft,
@@ -9,4 +9,11 @@ public enum QuoteState
     Won,
     Lost,
     Abandoned,
+}
+
+public static class QuoteStates
+{
+    /// <summary>Won, Lost and Abandoned are final.</summary>
+    public static bool IsClosed(this QuoteState state) =>
+        state is QuoteState.Won or QuoteState.Lost or QuoteState.Abandoned;
 }

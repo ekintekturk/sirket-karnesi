@@ -73,4 +73,157 @@ public sealed class QuoteTests
 
         quote.ResponsibleUserId.ShouldBe(asli);
     }
+
+    private static readonly DateOnly Day = new(2026, 12, 26);
+
+    private static (Quote Quote, QuoteRevision Latest) Sent()
+    {
+        var (quote, r0) = Open();
+        quote.Send();
+        return (quote, r0);
+    }
+
+    [Fact]
+    public void A_revision_gets_the_next_number_and_becomes_the_amount()
+    {
+        var (quote, r0) = Open();
+
+        var r1 = quote.Revise(r0, 380_000m, "60 gün teslim", Day, Now, Ayse);
+
+        r1.RevisionNo.ShouldBe(1);
+        r1.Amount.ShouldBe(380_000m);
+        r1.CreatedOn.ShouldBe(Day);
+        quote.CurrentRevision.ShouldBe(1);
+        quote.Amount.ShouldBe(380_000m);
+        r0.Amount.ShouldBe(395_000m);
+    }
+
+    [Fact]
+    public void A_revision_keeps_a_draft_in_draft_and_moves_a_sent_quote_to_revising()
+    {
+        var (draft, d0) = Open();
+        draft.Revise(d0, 1m, null, Day, Now, Ayse);
+        draft.State.ShouldBe(QuoteState.Draft);
+
+        var (sent, s0) = Sent();
+        var s1 = sent.Revise(s0, 1m, null, Day, Now, Ayse);
+        sent.State.ShouldBe(QuoteState.Revising);
+        sent.Revise(s1, 2m, null, Day, Now, Ayse);
+        sent.State.ShouldBe(QuoteState.Revising);
+    }
+
+    [Theory]
+    [InlineData("395000", "60 gün teslim")]
+    [InlineData("395000", "  60 gün teslim  ")]
+    public void An_unchanged_revision_is_refused(string amount, string note)
+    {
+        var (_, r0) = Open();
+
+        Quote.CheckRevision(r0, decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture), note)
+            .ShouldContainKey("amount");
+    }
+
+    [Fact]
+    public void A_revision_that_changes_the_amount_or_the_note_is_accepted()
+    {
+        var (_, r0) = Open();
+
+        Quote.CheckRevision(r0, 395_001m, "60 gün teslim").ShouldBeEmpty();
+        Quote.CheckRevision(r0, 395_000m, "45 gün teslim").ShouldBeEmpty();
+        Quote.CheckRevision(r0, 0m, "x").ShouldContainKey("amount");
+        Quote.CheckRevision(r0, 1m, new string('n', 2001)).ShouldContainKey("scopeNote");
+    }
+
+    [Fact]
+    public void Sending_moves_draft_and_revising_to_sent_only()
+    {
+        var (quote, r0) = Open();
+        quote.CanSend.ShouldBeTrue();
+        quote.Send();
+        quote.State.ShouldBe(QuoteState.Sent);
+        quote.CanSend.ShouldBeFalse();
+        Should.Throw<InvalidOperationException>(quote.Send);
+
+        quote.Revise(r0, 1m, null, Day, Now, Ayse);
+        quote.CanSend.ShouldBeTrue();
+        quote.Send();
+        quote.State.ShouldBe(QuoteState.Sent);
+    }
+
+    [Fact]
+    public void A_sent_quote_closes_as_won_lost_or_abandoned_and_keeps_the_result()
+    {
+        var (won, _) = Sent();
+        won.Close(QuoteState.Won, null, "imzalandı", Day, Now, Ayse);
+        won.State.ShouldBe(QuoteState.Won);
+        won.OutcomeNote.ShouldBe("imzalandı");
+        won.ClosedOn.ShouldBe(Day);
+        won.ClosedAt.ShouldBe(Now);
+        won.ClosedByUserId.ShouldBe(Ayse);
+        won.LossReason.ShouldBeNull();
+
+        var (lost, _) = Sent();
+        lost.Close(QuoteState.Lost, LossReason.Competitor, null, Day, Now, Ayse);
+        lost.State.ShouldBe(QuoteState.Lost);
+        lost.LossReason.ShouldBe(LossReason.Competitor);
+        lost.OutcomeNote.ShouldBeNull();
+
+        var (abandoned, _) = Sent();
+        abandoned.Close(QuoteState.Abandoned, null, null, Day, Now, Ayse);
+        abandoned.State.ShouldBe(QuoteState.Abandoned);
+    }
+
+    [Fact]
+    public void A_draft_closes_only_as_abandoned()
+    {
+        var (draft, _) = Open();
+
+        Quote.CheckClose(draft.State, QuoteState.Won, null, null).ShouldContainKey("outcome");
+        Quote.CheckClose(draft.State, QuoteState.Lost, LossReason.Price, null).ShouldContainKey("outcome");
+        Quote.CheckClose(draft.State, QuoteState.Abandoned, null, null).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_reason_belongs_to_lost_alone_and_the_note_has_a_limit()
+    {
+        Quote.CheckClose(QuoteState.Sent, QuoteState.Lost, null, null).ShouldContainKey("reason");
+        Quote.CheckClose(QuoteState.Sent, QuoteState.Won, LossReason.Price, null).ShouldContainKey("reason");
+        Quote.CheckClose(QuoteState.Sent, QuoteState.Abandoned, LossReason.Other, null).ShouldContainKey("reason");
+        Quote.CheckClose(QuoteState.Sent, QuoteState.Lost, LossReason.Timing, new string('n', 501)).ShouldContainKey("note");
+        Quote.CheckClose(QuoteState.Sent, QuoteState.Lost, LossReason.Timing, new string('n', 500)).ShouldBeEmpty();
+        Quote.CheckClose(QuoteState.Sent, QuoteState.Sent, null, null).ShouldContainKey("outcome");
+    }
+
+    [Fact]
+    public void A_closed_quote_takes_no_revision_sending_hand_over_or_second_result()
+    {
+        var (quote, r0) = Sent();
+        quote.Close(QuoteState.Lost, LossReason.Price, null, Day, Now, Ayse);
+
+        quote.State.IsClosed().ShouldBeTrue();
+        quote.CanSend.ShouldBeFalse();
+        Should.Throw<InvalidOperationException>(() => quote.Revise(r0, 1m, null, Day, Now, Ayse));
+        Should.Throw<InvalidOperationException>(quote.Send);
+        Should.Throw<InvalidOperationException>(() => quote.HandTo(Guid.CreateVersion7()));
+        Should.Throw<InvalidOperationException>(() => quote.Close(QuoteState.Won, null, null, Day, Now, Ayse));
+        Quote.CheckClose(quote.State, QuoteState.Won, null, null).ShouldContainKey("outcome");
+    }
+
+    [Fact]
+    public void Every_change_raises_the_version()
+    {
+        var (quote, r0) = Open();
+        quote.Version.ShouldBe(0);
+
+        var r1 = quote.Revise(r0, 1m, null, Day, Now, Ayse);
+        quote.Version.ShouldBe(1);
+        quote.Send();
+        quote.Version.ShouldBe(2);
+        quote.HandTo(Guid.CreateVersion7());
+        quote.Version.ShouldBe(3);
+        quote.Revise(r1, 2m, null, Day, Now, Ayse);
+        quote.Version.ShouldBe(4);
+        quote.Close(QuoteState.Abandoned, null, null, Day, Now, Ayse);
+        quote.Version.ShouldBe(5);
+    }
 }
