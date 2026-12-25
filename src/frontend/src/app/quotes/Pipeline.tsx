@@ -263,6 +263,7 @@ export function Pipeline({ role }: { role: string }) {
           </div>
           {selected && (
             <QuoteDetail
+              key={selected}
               id={selected}
               role={role}
               people={people}

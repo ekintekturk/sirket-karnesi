@@ -231,6 +231,26 @@ describe('Pipeline', () => {
     expect(screen.queryByText(/Devir yapılamadı/)).not.toBeInTheDocument();
   });
 
+  it('starts the hand-over choice afresh for the next quote', async () => {
+    const user = userEvent.setup();
+    server.use(...standard([row(), row({ id: 'q-2', title: 'Hat Modernizasyonu' })], 790000, 2));
+    render(<Pipeline role="Owner" />);
+    await user.click(await screen.findByRole('button', { name: /Depo Otomasyon Sistemi/ }));
+    await screen.findByText('Kerem Aydın', { exact: false });
+    await user.selectOptions(screen.getByLabelText('Sorumluyu değiştir'), 'Ayşe Yılmaz');
+    expect(screen.getByRole('button', { name: 'Devret' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: /Hat Modernizasyonu/ }));
+    await within(screen.getByRole('complementary', { name: 'Seçili teklif' })).findByText(
+      'Kerem Aydın',
+      {
+        exact: false,
+      },
+    );
+    expect(screen.getByLabelText('Sorumluyu değiştir')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Devret' })).toBeDisabled();
+  });
+
   it('lets the owner hand a quote over', async () => {
     const user = userEvent.setup();
     let body: unknown = null;
