@@ -32,7 +32,13 @@ public enum QuoteSave
 
     /// <summary>The database refused a reference: the customer or a user is not of this tenant.</summary>
     ReferenceNotFound,
+
+    /// <summary>Another action saved a revision with the same number first (spec 0006, R4).</summary>
+    Conflict,
 }
+
+/// <summary>Won and lost quotes of one quarter: counts and the sums of their latest amounts.</summary>
+public sealed record StoredFigures(int Won, int Lost, decimal WonAmount, decimal LostAmount);
 
 /// <summary>Spec 0005: customers and quotes of the current tenant only (row-level security and filters).</summary>
 public interface IPipelineStore
@@ -68,4 +74,13 @@ public interface IPipelineStore
     Task<IReadOnlyList<QuoteRevision>> RevisionsAsync(Guid quoteId, CancellationToken cancellationToken);
 
     Task<StoredQuotePage> ListQuotesAsync(QuoteSelection selection, CancellationToken cancellationToken);
+
+    /// <summary>Spec 0006, R4: the quote locked for this request's transaction, read after the lock.</summary>
+    Task<Quote?> LockQuoteAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Saves the locked quote's change, with its new revision when there is one.</summary>
+    Task<QuoteSave> SaveActionAsync(QuoteRevision? revision, CancellationToken cancellationToken);
+
+    /// <summary>Spec 0006, R5: closed between the two days (inclusive), optionally of one responsible person.</summary>
+    Task<StoredFigures> FiguresAsync(DateOnly from, DateOnly to, Guid? responsibleUserId, CancellationToken cancellationToken);
 }

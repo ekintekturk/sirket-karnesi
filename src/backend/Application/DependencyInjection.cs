@@ -47,6 +47,9 @@ public static class DependencyInjection
         services.AddScoped<IRequestHandler<ListQuotesQuery, QuotePage>, ListQuotesHandler>();
         services.AddScoped<IRequestHandler<GetQuoteQuery, QuoteDetail>, GetQuoteHandler>();
         services.AddScoped<IRequestHandler<HandOverQuoteCommand, bool>, HandOverQuoteHandler>();
+        services.AddScoped<IRequestHandler<ReviseQuoteCommand, QuoteChanged>, ReviseQuoteHandler>();
+        services.AddScoped<IRequestHandler<SendQuoteCommand, QuoteChanged>, SendQuoteHandler>();
+        services.AddScoped<IRequestHandler<CloseQuoteCommand, QuoteChanged>, CloseQuoteHandler>();
         services.AddScoped<IRequestHandler<ListResponsiblesQuery, IReadOnlyList<PipelinePerson>>, ListResponsiblesHandler>();
     }
 

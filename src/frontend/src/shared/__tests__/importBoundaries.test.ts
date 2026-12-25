@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const eslint = new ESLint();
 
@@ -11,6 +11,12 @@ async function boundaryErrors(filePath: string, code: string) {
 
 /** docs/architecture.md, Forbidden dependencies, 6: `public-quote` → `app`. */
 describe('import boundaries', () => {
+  // ESLint loads its type-aware setup on the first lint; do it once here so each case's time limit
+  // measures that case's own lint only (B-27).
+  beforeAll(async () => {
+    await eslint.lintText('export {};', { filePath: 'src/shared/warm-up.ts' });
+  }, 30_000);
+
   it.each([
     "import { AppShell } from '../app/AppShell';\nAppShell();",
     "import '../app';",

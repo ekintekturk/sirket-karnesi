@@ -98,6 +98,53 @@ internal sealed class PipelineStore(AppDbContext db, ITenantContext tenant) : IP
 
     public Task<QuoteSave> SaveQuoteAsync(Quote quote, CancellationToken cancellationToken) => SaveReferencesAsync(cancellationToken);
 
+    /// <summary>
+    /// Spec 0006, R4: <c>FOR UPDATE</c> waits for another action on this quote and then reads its
+    /// committed row. The tenant filter and row-level security apply to the locked read as to any other.
+    /// </summary>
+    public Task<Quote?> LockQuoteAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Quotes.FromSql($"SELECT * FROM quotes WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>A repeated revision number is the conflict guard behind the lock and the version.</summary>
+    public async Task<QuoteSave> SaveActionAsync(QuoteRevision? revision, CancellationToken cancellationToken)
+    {
+        if (revision is not null)
+        {
+            db.QuoteRevisions.Add(revision);
+        }
+
+        try
+        {
+            return await SaveReferencesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+        })
+        {
+            db.ChangeTracker.Clear();
+            return QuoteSave.Conflict;
+        }
+    }
+
+    public async Task<StoredFigures> FiguresAsync(DateOnly from, DateOnly to, Guid? responsibleUserId,
+        CancellationToken cancellationToken)
+    {
+        var closed = db.Quotes.AsNoTracking()
+            .Where(q => q.ClosedOn >= from && q.ClosedOn <= to && (q.State == QuoteState.Won || q.State == QuoteState.Lost));
+        if (responsibleUserId is { } responsible)
+        {
+            closed = closed.Where(q => q.ResponsibleUserId == responsible);
+        }
+
+        var groups = await closed.GroupBy(q => q.State)
+            .Select(g => new { State = g.Key, Count = g.Count(), Amount = g.Sum(q => q.Amount) })
+            .ToListAsync(cancellationToken);
+        var won = groups.SingleOrDefault(g => g.State == QuoteState.Won);
+        var lost = groups.SingleOrDefault(g => g.State == QuoteState.Lost);
+        return new StoredFigures(won?.Count ?? 0, lost?.Count ?? 0, won?.Amount ?? 0m, lost?.Amount ?? 0m);
+    }
+
     /// <summary>A reference the database refuses belongs to no row of this tenant (composite keys).</summary>
     private async Task<QuoteSave> SaveReferencesAsync(CancellationToken cancellationToken)
     {

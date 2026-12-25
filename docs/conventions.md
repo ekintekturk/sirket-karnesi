@@ -47,7 +47,7 @@
   `Organization.time_zone` (default `Europe/Istanbul`). Period `YYYY-MM` is the `Period` value
   object.
 - No `DateTime.Now`/`UtcNow` in code — inject `TimeProvider`.
-- Optimistic concurrency via PostgreSQL `xmin`; conflict → 409.
+- Concurrency: lock the row (`SELECT … FOR UPDATE`), then compare the version the client saw and re-check the state (T19); conflict → 409.
 - Append-only entities are never updated or deleted; other records are archived (soft delete).
 - Server-side formatting/parsing uses `CultureInfo.InvariantCulture`.
 
@@ -70,6 +70,8 @@
 - T16 A revoke under READ COMMITTED misses a row another transaction is inserting — take one lock per owner (`pg_advisory_xact_lock`) first in every writer, then read again — from spec 0002.
 - T17 A single-column foreign key between tenant tables lets a row point at another tenant's row (foreign-key checks ignore row security) — reference `(tenant_id, id)` with a composite key (ADR 0003) and test the cross-tenant insert as the application account — from spec 0005.
 - T18 A refused `SaveChanges` inside our tenant transaction does not spoil it: EF Core saves under a savepoint and rolls back to it, so the same scope can still read (`PipelineStoreTests`) — clear the change tracker, then read the conflicting row; a raw command outside `SaveChanges` gets no savepoint — from spec 0005.
+- T19 Check a row's state only after taking its lock (`LockQuoteAsync`), never before: under read committed, a check made before the lock reads a state another action may have changed while you waited; and a lock alone does not refuse a stale action that is still allowed (a second revision), so compare the version the user saw too (`QuoteConcurrencyTests`) — from spec 0006.
+- T20 `Enum.TryParse` accepts numbers, surrounding spaces and comma lists (OR-ed into one value), even for an enum without `[Flags]`, and `Enum.IsDefined` then passes: match a name from the request exactly with `StringComparison.Ordinal` (`QuotePipelineEndpoints.TryName`, `Roles.TryParse`) — from spec 0006.
 
 ## Enforced by tooling
 - Compiler: nullable reference types on, warnings as errors.

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Application.QuotePipeline;
 using SirketKarnesi.Domain.Common;
+using SirketKarnesi.Domain.QuotePipeline;
 
 namespace SirketKarnesi.Api;
 
@@ -14,12 +15,30 @@ public sealed record QuoteRowResponse(
     Guid Id, string Number, string Title, int CurrentRevision, Guid CustomerId, string CustomerName, decimal Amount,
     string State, int? AgeDays, Guid ResponsibleUserId, string ResponsibleName);
 
+/// <summary>Rates are fractions (0.75 = %75); null when no quote was won or lost this quarter.</summary>
+public sealed record FiguresResponse(int Year, int Quarter, int Won, int Lost, decimal? WinRateByCount, decimal? WinRateByAmount);
+
 public sealed record QuotePageResponse(
-    IReadOnlyList<QuoteRowResponse> Rows, decimal OpenTotal, int OpenCount, int TotalRows, int? Page, int PageSize);
+    IReadOnlyList<QuoteRowResponse> Rows, decimal OpenTotal, int OpenCount, int TotalRows, int? Page, int PageSize,
+    FiguresResponse Figures);
 
 public sealed record RevisionResponse(int RevisionNo, decimal Amount, string? ScopeNote, DateOnly CreatedOn);
 
-public sealed record QuoteDetailResponse(QuoteRowResponse Quote, CustomerResponse Customer, IReadOnlyList<RevisionResponse> Revisions);
+/// <summary>Outcome: Won, Lost or Abandoned; reason: Price, Competitor, Timing or Other.</summary>
+public sealed record QuoteResultResponse(string Outcome, string? Reason, string? Note, DateOnly ClosedOn, string ClosedByName);
+
+public sealed record QuoteDetailResponse(
+    QuoteRowResponse Quote, CustomerResponse Customer, IReadOnlyList<RevisionResponse> Revisions, int Version,
+    QuoteResultResponse? Result);
+
+public sealed record ReviseRequest(decimal Amount, string? ScopeNote, int Version);
+
+public sealed record SendRequest(int Version);
+
+/// <summary>Outcome: Won, Lost or Abandoned; reason (Lost only): Price, Competitor, Timing or Other.</summary>
+public sealed record CloseRequest(string Outcome, string? Reason, string? Note, int Version);
+
+public sealed record QuoteChangedResponse(int Version);
 
 public sealed record OpenQuoteRequest(Guid CustomerId, string Title, decimal Amount, string? ScopeNote, Guid? ResponsibleUserId);
 
@@ -56,8 +75,73 @@ internal static class QuotePipelineEndpoints
         quotes.MapPost("", OpenQuoteAsync).WithName("OpenQuote")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
         quotes.MapPut("/{id:guid}/responsible", HandOverAsync).WithName("HandOverQuote")
-            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        quotes.MapPost("/{id:guid}/revisions", ReviseAsync).WithName("ReviseQuote")
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        quotes.MapPost("/{id:guid}/send", SendAsync).WithName("SendQuote")
+            .ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        quotes.MapPost("/{id:guid}/close", CloseAsync).WithName("CloseQuote")
+            .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
+
+    /// <summary>Spec 0006, R1: 409 when the quote changed since the user saw it, or is closed.</summary>
+    private static async Task<Results<Ok<QuoteChangedResponse>, ProblemHttpResult>> ReviseAsync(
+        IDispatcher dispatcher, Guid id, ReviseRequest body, CancellationToken cancellationToken) =>
+        Changed(await dispatcher.SendAsync(new ReviseQuoteCommand(id, body.Amount, body.ScopeNote, body.Version), cancellationToken));
+
+    private static async Task<Results<Ok<QuoteChangedResponse>, ProblemHttpResult>> SendAsync(
+        IDispatcher dispatcher, Guid id, SendRequest body, CancellationToken cancellationToken) =>
+        Changed(await dispatcher.SendAsync(new SendQuoteCommand(id, body.Version), cancellationToken));
+
+    /// <summary>Spec 0006, R2, R3: an unknown outcome or reason is a field error at its field.</summary>
+    private static async Task<Results<Ok<QuoteChangedResponse>, ProblemHttpResult>> CloseAsync(
+        IDispatcher dispatcher, Guid id, CloseRequest body, CancellationToken cancellationToken)
+    {
+        if (!TryName<QuoteState>(body.Outcome, out var outcome) || !outcome.IsClosed())
+        {
+            return Problem(new Error("validation", "outcome: Won, Lost or Abandoned"));
+        }
+
+        LossReason? reason = null;
+        if (body.Reason is not null)
+        {
+            if (!TryName<LossReason>(body.Reason, out var parsed))
+            {
+                return Problem(new Error("validation", "reason: Price, Competitor, Timing or Other"));
+            }
+
+            reason = parsed;
+        }
+
+        return Changed(await dispatcher.SendAsync(
+            new CloseQuoteCommand(id, outcome, reason, body.Note, body.Version), cancellationToken));
+    }
+
+    /// <summary>
+    /// The exact name only (trap T20): Enum.TryParse would also take numbers, spaces and comma lists,
+    /// OR-ing a list into one value.
+    /// </summary>
+    private static bool TryName<T>(string? value, out T result)
+        where T : struct, Enum
+    {
+        foreach (var candidate in Enum.GetValues<T>())
+        {
+            if (string.Equals(candidate.ToString(), value, StringComparison.Ordinal))
+            {
+                result = candidate;
+                return true;
+            }
+        }
+
+        result = default;
+        return false;
+    }
+
+    private static Results<Ok<QuoteChangedResponse>, ProblemHttpResult> Changed(Result<QuoteChanged> result) =>
+        result.IsSuccess ? TypedResults.Ok(new QuoteChangedResponse(result.Value.Version)) : Problem(result.Error!);
 
     private static async Task<Results<Ok<IReadOnlyList<CustomerResponse>>, ProblemHttpResult>> FindCustomersAsync(
         IDispatcher dispatcher, [FromQuery] string? search, CancellationToken cancellationToken)
@@ -127,7 +211,9 @@ internal static class QuotePipelineEndpoints
         }
 
         var p = result.Value;
-        return TypedResults.Ok(new QuotePageResponse(p.Rows.Select(Row).ToList(), p.OpenTotal, p.OpenCount, p.TotalRows, p.Page, p.PageSize));
+        var f = p.Figures;
+        return TypedResults.Ok(new QuotePageResponse(p.Rows.Select(Row).ToList(), p.OpenTotal, p.OpenCount, p.TotalRows, p.Page,
+            p.PageSize, new FiguresResponse(f.Year, f.Quarter, f.Won, f.Lost, f.WinRateByCount, f.WinRateByAmount)));
     }
 
     private static async Task<Results<Ok<IReadOnlyList<PersonResponse>>, ProblemHttpResult>> ListResponsiblesAsync(
@@ -151,7 +237,11 @@ internal static class QuotePipelineEndpoints
 
         var detail = result.Value;
         return TypedResults.Ok(new QuoteDetailResponse(Row(detail.Quote), Card(detail.Customer),
-            detail.Revisions.Select(r => new RevisionResponse(r.RevisionNo, r.Amount, r.ScopeNote, r.CreatedOn)).ToList()));
+            detail.Revisions.Select(r => new RevisionResponse(r.RevisionNo, r.Amount, r.ScopeNote, r.CreatedOn)).ToList(),
+            detail.Version,
+            detail.Result is { } r
+                ? new QuoteResultResponse(r.Outcome.ToString(), r.Reason?.ToString(), r.Note, r.ClosedOn, r.ClosedByName)
+                : null));
     }
 
     private static async Task<Results<Created<OpenedQuoteResponse>, ProblemHttpResult>> OpenQuoteAsync(
@@ -184,6 +274,7 @@ internal static class QuotePipelineEndpoints
         {
             "forbidden" => StatusCodes.Status403Forbidden,
             "validation" => StatusCodes.Status400BadRequest,
+            "conflict" => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status404NotFound,
         },
         detail: error.Code == "validation" ? error.Message : null);

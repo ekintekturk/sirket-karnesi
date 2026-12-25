@@ -31,11 +31,27 @@ public sealed record QuoteRow(
     Guid Id, string Number, string Title, int CurrentRevision, Guid CustomerId, string CustomerName, decimal Amount,
     QuoteState State, int? AgeDays, Guid ResponsibleUserId, string ResponsibleName);
 
-public sealed record QuotePage(IReadOnlyList<QuoteRow> Rows, decimal OpenTotal, int OpenCount, int TotalRows, int? Page, int PageSize);
+/// <summary>
+/// Spec 0006, R5: this quarter's won and lost quotes by closing day; a rate is null ("—") when none is
+/// won or lost. Rates are fractions (0.75 = %75).
+/// </summary>
+public sealed record QuarterFigures(int Year, int Quarter, int Won, int Lost, decimal? WinRateByCount, decimal? WinRateByAmount);
+
+public sealed record QuotePage(
+    IReadOnlyList<QuoteRow> Rows, decimal OpenTotal, int OpenCount, int TotalRows, int? Page, int PageSize,
+    QuarterFigures Figures);
 
 public sealed record RevisionEntry(int RevisionNo, decimal Amount, string? ScopeNote, DateOnly CreatedOn);
 
-public sealed record QuoteDetail(QuoteRow Quote, CustomerCard Customer, IReadOnlyList<RevisionEntry> Revisions);
+/// <summary>A closed quote's result (spec 0006, R3).</summary>
+public sealed record QuoteResult(QuoteState Outcome, LossReason? Reason, string? Note, DateOnly ClosedOn, string ClosedByName);
+
+/// <summary><paramref name="Version"/> is what an action sends back (spec 0006, R4).</summary>
+public sealed record QuoteDetail(
+    QuoteRow Quote, CustomerCard Customer, IReadOnlyList<RevisionEntry> Revisions, int Version, QuoteResult? Result);
+
+/// <summary>An action's answer: the quote's version after it.</summary>
+public sealed record QuoteChanged(int Version);
 
 public sealed record OpenedQuote(Guid Id, string Number);
 
@@ -53,6 +69,19 @@ public sealed record OpenQuoteCommand(Guid CustomerId, string Title, decimal Amo
 
 [AllowedRoles(Role.Owner)]
 public sealed record HandOverQuoteCommand(Guid QuoteId, Guid ResponsibleUserId) : IRequest<bool>;
+
+/// <summary>Spec 0006, R1: a new revision; <paramref name="Version"/> is the one the user saw.</summary>
+[AllowedRoles(Role.Owner, Role.Sales)]
+public sealed record ReviseQuoteCommand(Guid QuoteId, decimal Amount, string? ScopeNote, int Version) : IRequest<QuoteChanged>;
+
+/// <summary>Spec 0006, R2: Draft or Revising becomes Sent.</summary>
+[AllowedRoles(Role.Owner, Role.Sales)]
+public sealed record SendQuoteCommand(Guid QuoteId, int Version) : IRequest<QuoteChanged>;
+
+/// <summary>Spec 0006, R2, R3: the final result.</summary>
+[AllowedRoles(Role.Owner, Role.Sales)]
+public sealed record CloseQuoteCommand(Guid QuoteId, QuoteState Outcome, LossReason? Reason, string? Note, int Version)
+    : IRequest<QuoteChanged>;
 
 /// <summary>The people a quote can be given to: the responsible filter and the owner's choice.</summary>
 [AllowedRoles(Role.Owner, Role.Finance)]
@@ -81,6 +110,36 @@ internal static class Pipeline
     public static Error Forbidden(string why) => new("forbidden", why);
 
     public static Error Invalid(string why) => new("validation", why);
+
+    /// <summary>Spec 0006, R4: closed, or changed since the user saw it.</summary>
+    public static Error Changed(string why) => new("conflict", why);
+
+    /// <summary>The locked quote the caller may act on, or why not: not found, or a conflict.</summary>
+    public static async Task<(Quote? Quote, Error? Error)> LockAsync(
+        IPipelineStore store, ICallerIdentity? caller, Guid id, int? version, CancellationToken cancellationToken)
+    {
+        if (await store.LockQuoteAsync(id, cancellationToken) is not { } quote
+            || (caller is not null && !MaySee(caller, quote.ResponsibleUserId)))
+        {
+            return (null, Cards.NotFound("quote"));
+        }
+
+        if (quote.State.IsClosed())
+        {
+            return (null, Changed("the quote is closed"));
+        }
+
+        return version is { } seen && seen != quote.Version
+            ? (null, Changed("the quote has changed"))
+            : (quote, null);
+    }
+
+    public static Result<QuoteChanged> Saved(QuoteSave outcome, Quote quote) => outcome switch
+    {
+        QuoteSave.Saved => Result<QuoteChanged>.Success(new QuoteChanged(quote.Version)),
+        QuoteSave.Conflict => Result<QuoteChanged>.Failure(Changed("the quote has changed")),
+        _ => Result<QuoteChanged>.Failure(Cards.NotFound("quote")),
+    };
 }
 
 internal sealed class OpenQuoteValidator : AbstractValidator<OpenQuoteCommand>
@@ -151,9 +210,21 @@ internal sealed class ListQuotesHandler(IPipelineStore store, ICallerIdentity ca
         int? page = request.State == StateFilter.Open ? null : Math.Max(1, request.Page ?? 1);
         var stored = await store.ListQuotesAsync(
             new QuoteSelection(states, from, before, responsible, page, Pipeline.PageSize), cancellationToken);
+        var quarter = Quarter.Of(today);
+        var figures = await store.FiguresAsync(quarter.First, quarter.Last, responsible, cancellationToken);
         return Result<QuotePage>.Success(new QuotePage(
             stored.Rows.Select(r => Pipeline.Row(r, today)).ToList(), stored.OpenTotal, stored.OpenCount, stored.TotalRows,
-            page, Pipeline.PageSize));
+            page, Pipeline.PageSize, Figures(quarter, figures)));
+    }
+
+    /// <summary>Spec 0006, R5: abandoned quotes count in neither; no won or lost quote gives null.</summary>
+    internal static QuarterFigures Figures(Quarter quarter, StoredFigures stored)
+    {
+        var closed = stored.Won + stored.Lost;
+        var amount = stored.WonAmount + stored.LostAmount;
+        return new QuarterFigures(quarter.Year, quarter.Number, stored.Won, stored.Lost,
+            closed == 0 ? null : (decimal)stored.Won / closed,
+            closed == 0 || amount == 0 ? null : stored.WonAmount / amount);
     }
 
     /// <summary>R5: by the day the quote was opened, in the organization's time zone.</summary>
@@ -188,7 +259,14 @@ internal sealed class GetQuoteHandler(IPipelineStore store, ICallerIdentity call
             customer.Name, quote.Amount, quote.State, quote.OpenedOn, quote.ResponsibleUserId, responsible?.Name ?? string.Empty), today);
         var revisions = (await store.RevisionsAsync(quote.Id, cancellationToken))
             .Select(r => new RevisionEntry(r.RevisionNo, r.Amount, r.ScopeNote, r.CreatedOn)).ToList();
-        return Result<QuoteDetail>.Success(new QuoteDetail(row, Cards.Of(customer), revisions));
+        QuoteResult? result = null;
+        if (quote is { ClosedOn: { } closedOn, ClosedByUserId: { } closedBy })
+        {
+            var closer = await store.GetPersonAsync(closedBy, cancellationToken);
+            result = new QuoteResult(quote.State, quote.LossReason, quote.OutcomeNote, closedOn, closer?.Name ?? string.Empty);
+        }
+
+        return Result<QuoteDetail>.Success(new QuoteDetail(row, Cards.Of(customer), revisions, quote.Version, result));
     }
 }
 
@@ -196,9 +274,10 @@ internal sealed class HandOverQuoteHandler(IPipelineStore store) : IRequestHandl
 {
     public async Task<Result<bool>> HandleAsync(HandOverQuoteCommand request, CancellationToken cancellationToken)
     {
-        if (await store.GetQuoteAsync(request.QuoteId, cancellationToken) is not { } quote)
+        var (quote, refused) = await Pipeline.LockAsync(store, null, request.QuoteId, null, cancellationToken);
+        if (quote is null)
         {
-            return Result<bool>.Failure(Cards.NotFound("quote"));
+            return Result<bool>.Failure(refused!);
         }
 
         if (await store.GetPersonAsync(request.ResponsibleUserId, cancellationToken) is not { } person)
@@ -222,4 +301,72 @@ internal sealed class ListResponsiblesHandler(IPipelineStore store) : IRequestHa
 {
     public async Task<Result<IReadOnlyList<PipelinePerson>>> HandleAsync(ListResponsiblesQuery request, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<PipelinePerson>>.Success(await store.ListPeopleAsync(Pipeline.Responsible, cancellationToken));
+}
+
+internal sealed class ReviseQuoteHandler(IPipelineStore store, ICallerIdentity caller, TimeProvider time)
+    : IRequestHandler<ReviseQuoteCommand, QuoteChanged>
+{
+    public async Task<Result<QuoteChanged>> HandleAsync(ReviseQuoteCommand request, CancellationToken cancellationToken)
+    {
+        var (quote, refused) = await Pipeline.LockAsync(store, caller, request.QuoteId, request.Version, cancellationToken);
+        if (quote is null)
+        {
+            return Result<QuoteChanged>.Failure(refused!);
+        }
+
+        var latest = (await store.RevisionsAsync(quote.Id, cancellationToken)).Single(r => r.RevisionNo == quote.CurrentRevision);
+        var errors = Quote.CheckRevision(latest, request.Amount, request.ScopeNote);
+        if (errors.Count > 0)
+        {
+            return Result<QuoteChanged>.Failure(Pipeline.Invalid(Cards.Describe(errors)));
+        }
+
+        var today = Pipeline.Today(time, await store.TimeZoneAsync(cancellationToken));
+        var revision = quote.Revise(latest, request.Amount, request.ScopeNote, today, time.GetUtcNow(), caller.UserId!.Value);
+        return Pipeline.Saved(await store.SaveActionAsync(revision, cancellationToken), quote);
+    }
+}
+
+internal sealed class SendQuoteHandler(IPipelineStore store, ICallerIdentity caller)
+    : IRequestHandler<SendQuoteCommand, QuoteChanged>
+{
+    public async Task<Result<QuoteChanged>> HandleAsync(SendQuoteCommand request, CancellationToken cancellationToken)
+    {
+        var (quote, refused) = await Pipeline.LockAsync(store, caller, request.QuoteId, request.Version, cancellationToken);
+        if (quote is null)
+        {
+            return Result<QuoteChanged>.Failure(refused!);
+        }
+
+        if (!quote.CanSend)
+        {
+            return Result<QuoteChanged>.Failure(Pipeline.Changed("the quote is already sent"));
+        }
+
+        quote.Send();
+        return Pipeline.Saved(await store.SaveActionAsync(null, cancellationToken), quote);
+    }
+}
+
+internal sealed class CloseQuoteHandler(IPipelineStore store, ICallerIdentity caller, TimeProvider time)
+    : IRequestHandler<CloseQuoteCommand, QuoteChanged>
+{
+    public async Task<Result<QuoteChanged>> HandleAsync(CloseQuoteCommand request, CancellationToken cancellationToken)
+    {
+        var (quote, refused) = await Pipeline.LockAsync(store, caller, request.QuoteId, request.Version, cancellationToken);
+        if (quote is null)
+        {
+            return Result<QuoteChanged>.Failure(refused!);
+        }
+
+        var errors = Quote.CheckClose(quote.State, request.Outcome, request.Reason, request.Note);
+        if (errors.Count > 0)
+        {
+            return Result<QuoteChanged>.Failure(Pipeline.Invalid(Cards.Describe(errors)));
+        }
+
+        var today = Pipeline.Today(time, await store.TimeZoneAsync(cancellationToken));
+        quote.Close(request.Outcome, request.Reason, request.Note, today, time.GetUtcNow(), caller.UserId!.Value);
+        return Pipeline.Saved(await store.SaveActionAsync(null, cancellationToken), quote);
+    }
 }

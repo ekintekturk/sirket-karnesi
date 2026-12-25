@@ -162,5 +162,12 @@ public sealed class QuotePipelineAccessTests
             Selection = s;
             return Task.FromResult(Note("list", new StoredQuotePage([], 0m, 0, 0)));
         }
+
+        public Task<Quote?> LockQuoteAsync(Guid id, CancellationToken c) => Task.FromResult(Note<Quote?>("quote", null));
+
+        public Task<QuoteSave> SaveActionAsync(QuoteRevision? r, CancellationToken c) => Task.FromResult(Note("saveAction", QuoteSave.Saved));
+
+        public Task<StoredFigures> FiguresAsync(DateOnly from, DateOnly to, Guid? responsible, CancellationToken c) =>
+            Task.FromResult(Note("figures", new StoredFigures(0, 0, 0m, 0m)));
     }
 }
