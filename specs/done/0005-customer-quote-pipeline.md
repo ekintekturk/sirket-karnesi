@@ -1,6 +1,6 @@
 # Spec 0005 — Customers, opening a quote and the quote pipeline
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
 - Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-25
@@ -93,52 +93,52 @@ quote (the next feature, "İşler ve Gelir"); the public quote link; Excel impor
   quotes; a customer list screen; the phone layout of this screen.
 
 ## Acceptance criteria
-- [ ] AC-1 — Owner and Sales open a quote for an existing customer: it appears in the pipeline in
+- [x] AC-1 — Owner and Sales open a quote for an existing customer: it appears in the pipeline in
   TASLAK as `TKF-<year>-<number>` · R0 with the entered amount, the creator as responsible person
   and today's date in the organization's time zone; its detail shows R0 with amount, scope note
   and date.
-- [ ] AC-2 — Numbers count per organization and year: the first quote of 2026 is TKF-2026-0001;
+- [x] AC-2 — Numbers count per organization and year: the first quote of 2026 is TKF-2026-0001;
   20 quotes opened at the same moment in one organization get 20 different, consecutive numbers;
   another organization's first quote is again 0001 (the concurrency case is an integration test:
   parallel openings in one organization, no repeat and no gap); at 00:00 on 1 January in the organization's
   time zone the next quote is TKF-<new year>-0001.
-- [ ] AC-3 — In the form a customer is found by part of its name in any letter case, or created in
+- [x] AC-3 — In the form a customer is found by part of its name in any letter case, or created in
   place with name, contact and tags; a name that differs from an existing one only in letter case
   or spaces is refused with the duplicate message and the existing card is offered; the same name
   is accepted in another organization. Owner and Sales can edit a card; the edit shows on all its
   quotes.
-- [ ] AC-4 — Invalid input saves nothing and shows the message at its field: no customer, empty
+- [x] AC-4 — Invalid input saves nothing and shows the message at its field: no customer, empty
   title, empty, zero, negative, fractional or too large amount, a field over its length limit.
-- [ ] AC-5 — The pipeline shows the columns of R5; amounts appear as "₺395 bin" and "₺2,14 Mn" in
+- [x] AC-5 — The pipeline shows the columns of R5; amounts appear as "₺395 bin" and "₺2,14 Mn" in
   the list and in full in the detail; age is in whole days in the organization's time zone; the
   header shows the total and count of the open quotes the user can see; the state, period and
   responsible filters narrow the list and the header together.
-- [ ] AC-6 — Sales sees only the quotes they are responsible for, in the list, the header and by
+- [x] AC-6 — Sales sees only the quotes they are responsible for, in the list, the header and by
   direct address; another salesperson's quote returns "not found" exactly like a quote that does
   not exist; the responsible filter is not shown to them.
-- [ ] AC-7 — Owner hands a quote to another salesperson: it moves to the new responsible person's
+- [x] AC-7 — Owner hands a quote to another salesperson: it moves to the new responsible person's
   pipeline and the previous one gets "not found" for it; a hand-over to a Finance or Viewer user
   is refused and changes nothing. A salesperson's "Yeni Teklif" form has no responsible field.
-- [ ] AC-8 — Finance sees all quotes and customers but no "Yeni Teklif" or other action; a change
+- [x] AC-8 — Finance sees all quotes and customers but no "Yeni Teklif" or other action; a change
   sent by Finance anyway is refused as "not permitted" and changes nothing. Viewer sees "Bu sayfaya
   erişiminiz yok" with "Karneye dön", and the service refuses every quote and customer request.
-- [ ] AC-9 — Another organization's quote or customer id, on every quote and customer operation
+- [x] AC-9 — Another organization's quote or customer id, on every quote and customer operation
   (read, open, edit, hand over, search), returns "not found" exactly like an id that does not
   exist; a quote cannot be attached to another organization's customer even with its id; nothing
   of another organization appears in the list, the header or the search.
-- [ ] AC-10 — With no quotes the empty state of the design is shown with "Yeni Teklif" (not for
+- [x] AC-10 — With no quotes the empty state of the design is shown with "Yeni Teklif" (not for
   Finance); while loading the loading state is shown and announced; with the service unreachable,
   failing or slower than 10 seconds the error state is shown without technical details, and
   "Yeniden dene" recovers without reloading the page.
-- [ ] AC-11 — Without a session, or with an expired or altered one, the pipeline address leads to
+- [x] AC-11 — Without a session, or with an expired or altered one, the pipeline address leads to
   sign-in and the service returns no quote or customer data.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
