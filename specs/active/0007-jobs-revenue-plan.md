@@ -3,7 +3,7 @@
 - Status: Draft
 - Mode: lite
 - Plan: `specs/plans/0007-plan.md`
-- Self-critique: pending
+- Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-27
 
 ## Intent
 First half of "İşler ve Gelir" (split by the human, 2026-12-27). The owner turns a won quote
@@ -42,8 +42,9 @@ VAT; expenses; EventLog.
     quote has a fixed amount, so "Eşit taksit" covers it.
 - **R5 Revenue lines:** one line per month, each BEKLİYOR when created. The lines always add up
   exactly to the contract amount. A BEKLİYOR line whose month has ended, in the organization's
-  time zone, shows as GECİKTİ with the days since the month ended (BR-11); this is computed, never
-  stored. Lines are not changed in this spec.
+  time zone, shows as GECİKTİ with the days counted from the month's last day, in that time zone
+  (BR-11); this is computed, never stored. Lines are not changed in this spec; since collections
+  come in 0008, every line of an ended month shows as GECİKTİ here, which is the true state.
 - **R6 Jobs list:** "İşler ve Gelir" in the menu opens the list (no longer "Yakında"). Header: the
   active jobs' total contract amount and count, this month's planned amount and the overdue
   amount. Columns: job (title, number, source quote number or "teklifsiz"), customer, contract
@@ -53,7 +54,7 @@ VAT; expenses; EventLog.
   customer · Sorumlu: …", the quote number a link to the pipeline) or "Teklifsiz iş"; the revenue
   plan table (Dönem, Planlanan, Durum, Tahsilat tarihi — always "—" here) with a totals row
   (collected, overdue, remaining); the job card (state AKTİF, contract amount "KDV hariç", start
-  month, the template in words, this quarter's planned amount) and this quarter's lines by month.
+  month, the template in words, this quarter's planned amount — planned, not collected) and this quarter's lines by month.
 - **R8 Access** (human, 2026-12-27): the Owner sees every job and opens jobs; Finance sees every
   job, read only; Sales sees only the jobs it is responsible for, read only; the Viewer sees no
   job. A job the caller may not see is "not found"; an action the caller's role may not take is
