@@ -182,7 +182,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
         {
             job.ToTable("jobs", table =>
             {
-                table.HasCheckConstraint("ck_jobs_state", "state IN ('Active')");
+                table.HasCheckConstraint("ck_jobs_state", "state IN ('Active', 'Completed', 'Cancelled')");
+                table.HasCheckConstraint("ck_jobs_version", "version >= 0");
                 table.HasCheckConstraint("ck_jobs_template", "template IN ('OneOff', 'EqualInstallments', 'MonthlyRecurring')");
                 table.HasCheckConstraint("ck_jobs_contract_amount", "contract_amount > 0 AND contract_amount <= 999999999999 "
                     + "AND contract_amount = trunc(contract_amount)");
@@ -234,7 +235,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
         {
             line.ToTable("revenue_lines", table =>
             {
-                table.HasCheckConstraint("ck_revenue_lines_state", "state IN ('Pending')");
+                table.HasCheckConstraint("ck_revenue_lines_state", "state IN ('Pending', 'Collected', 'Cancelled')");
+                // Spec 0008: a date exactly when collected, a note only then (R1, R4).
+                table.HasCheckConstraint("ck_revenue_lines_collection",
+                    "(state = 'Collected') = (collected_on IS NOT NULL) AND (note IS NULL OR state = 'Collected')");
                 table.HasCheckConstraint("ck_revenue_lines_amount", "amount > 0");
                 table.HasCheckConstraint("ck_revenue_lines_month", "month_number BETWEEN 1 AND 12");
             });
@@ -242,6 +246,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
             line.Property(l => l.Id).ValueGeneratedNever();
             line.Property(l => l.Amount).HasPrecision(18, 2);
             line.Property(l => l.State).HasConversion<string>().HasMaxLength(20);
+            line.Property(l => l.Note).HasMaxLength(RevenueLine.NoteMaxLength);
             line.Ignore(l => l.Month);
             line.HasIndex(l => new { l.TenantId, l.JobId, l.Year, l.MonthNumber });
             line.HasOne<Organization>().WithMany().HasForeignKey(l => l.TenantId).OnDelete(DeleteBehavior.Restrict);

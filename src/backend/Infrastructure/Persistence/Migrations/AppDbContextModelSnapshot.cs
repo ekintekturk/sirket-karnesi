@@ -170,6 +170,10 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("title");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
                     b.HasKey("Id")
                         .HasName("pk_jobs");
 
@@ -202,11 +206,13 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_jobs_start_month", "start_month BETWEEN 1 AND 12");
 
-                            t.HasCheckConstraint("ck_jobs_state", "state IN ('Active')");
+                            t.HasCheckConstraint("ck_jobs_state", "state IN ('Active', 'Completed', 'Cancelled')");
 
                             t.HasCheckConstraint("ck_jobs_template", "template IN ('OneOff', 'EqualInstallments', 'MonthlyRecurring')");
 
                             t.HasCheckConstraint("ck_jobs_template_fields", "(template = 'EqualInstallments') = (installments IS NOT NULL) AND (template = 'MonthlyRecurring') = (monthly_amount IS NOT NULL AND end_year IS NOT NULL AND end_month IS NOT NULL) AND (template = 'MonthlyRecurring' OR (end_year IS NULL AND end_month IS NULL))");
+
+                            t.HasCheckConstraint("ck_jobs_version", "version >= 0");
                         });
                 });
 
@@ -221,6 +227,10 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("amount");
 
+                    b.Property<DateOnly?>("CollectedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("collected_on");
+
                     b.Property<Guid>("JobId")
                         .HasColumnType("uuid")
                         .HasColumnName("job_id");
@@ -228,6 +238,11 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                     b.Property<int>("MonthNumber")
                         .HasColumnType("integer")
                         .HasColumnName("month_number");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
 
                     b.Property<string>("State")
                         .IsRequired()
@@ -253,9 +268,11 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_revenue_lines_amount", "amount > 0");
 
+                            t.HasCheckConstraint("ck_revenue_lines_collection", "(state = 'Collected') = (collected_on IS NOT NULL) AND (note IS NULL OR state = 'Collected')");
+
                             t.HasCheckConstraint("ck_revenue_lines_month", "month_number BETWEEN 1 AND 12");
 
-                            t.HasCheckConstraint("ck_revenue_lines_state", "state IN ('Pending')");
+                            t.HasCheckConstraint("ck_revenue_lines_state", "state IN ('Pending', 'Collected', 'Cancelled')");
                         });
                 });
 
