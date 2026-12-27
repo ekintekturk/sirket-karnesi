@@ -199,7 +199,14 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
                 {inQuarter.map((line) => (
                   <div key={`${line.year}-${line.month}`}>
                     <dt>{periodLabel(line.year, line.month)}</dt>
-                    <dd>{text.linePlanned(exactAmount(Number(line.amount)))}</dd>
+                    <dd>
+                      {line.overdue
+                        ? text.lineOverdue(
+                            exactAmount(Number(line.amount)),
+                            text.daysLate(Number(line.daysLate)),
+                          )
+                        : text.linePlanned(exactAmount(Number(line.amount)))}
+                    </dd>
                   </div>
                 ))}
               </dl>

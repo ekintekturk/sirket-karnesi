@@ -294,6 +294,7 @@ export const strings = {
       byMonth: 'Bu çeyrek, aylara göre',
       noLines: 'Bu çeyrekte satır yok.',
       linePlanned: (amount: string) => `${amount} · planlı`,
+      lineOverdue: (amount: string, days: string) => `${amount} · gecikti · ${days}`,
       failed: 'İş yüklenemedi.',
       back: 'İşler ve Gelir’e dön',
     },

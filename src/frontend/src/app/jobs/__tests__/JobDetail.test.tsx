@@ -54,7 +54,7 @@ describe('Job detail (spec 0007, R5, R7, AC-8)', () => {
     expect(info).toHaveTextContent('Dağıtım5 eşit taksit');
     expect(info).toHaveTextContent('Bu çeyreğe katkı (Ç4 2026)₺660.000 planlı');
     expect(info).toHaveTextContent(
-      'Ekim 2026₺220.000 · planlıKasım 2026₺220.000 · planlıAralık 2026₺220.000 · planlı',
+      'Ekim 2026₺220.000 · gecikti · 57 günKasım 2026₺220.000 · gecikti · 27 günAralık 2026₺220.000 · planlı',
     );
     expect(
       screen.getByRole('heading', { name: 'Gelir planı — aylara dağılım (5 eşit taksit)' }),
