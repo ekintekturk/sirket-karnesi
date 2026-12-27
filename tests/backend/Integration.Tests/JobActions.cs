@@ -64,4 +64,47 @@ internal static class JobActions
             UNION ALL SELECT l::text FROM revenue_lines l WHERE l.tenant_id = $1
             UNION ALL SELECT n::text FROM job_number_counters n WHERE n.tenant_id = $1 ORDER BY 1
             """, tenantId));
+
+    // Spec 0008: the collection and state requests.
+    public static Task<HttpResponseMessage> CollectAsync(this PipelineMember member, Guid jobId, Guid lineId, int version,
+        string amount, string date = "2026-12-27", string? note = null) =>
+        member.Client.PostAsJsonAsync($"/api/jobs/{jobId}/lines/{lineId}/collection",
+            new CollectRequest(date, amount, note, version), Token);
+
+    public static Task<HttpResponseMessage> PreviewAsync(this PipelineMember member, Guid jobId, Guid lineId, string amount,
+        string date = "2026-12-27") =>
+        member.Client.GetAsync($"/api/jobs/{jobId}/lines/{lineId}/collection/preview?amount={amount}&date={date}", Token);
+
+    public static Task<HttpResponseMessage> UndoAsync(this PipelineMember member, Guid jobId, Guid lineId, int version) =>
+        member.Client.DeleteAsync($"/api/jobs/{jobId}/lines/{lineId}/collection?version={version}", Token);
+
+    public static Task<HttpResponseMessage> CompleteAsync(this PipelineMember member, Guid jobId, int version) =>
+        member.Client.PostAsJsonAsync($"/api/jobs/{jobId}/complete", new JobVersionRequest(version), Token);
+
+    public static Task<HttpResponseMessage> CancelJobAsync(this PipelineMember member, Guid jobId, int version) =>
+        member.Client.PostAsJsonAsync($"/api/jobs/{jobId}/cancel", new JobVersionRequest(version), Token);
+
+    /// <summary>The new version after a successful action.</summary>
+    public static async Task<int> ChangedAsync(this Task<HttpResponseMessage> sending)
+    {
+        using var response = await sending;
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Token));
+        return (await response.Content.ReadFromJsonAsync<JobChangedResponse>(Token))!.Version;
+    }
+
+    /// <summary>The status and, for a refusal, its code (plan 0008, L-2).</summary>
+    public static async Task<(HttpStatusCode Status, string? Code)> RefusalAsync(this Task<HttpResponseMessage> sending)
+    {
+        using var response = await sending;
+        var body = await response.Content.ReadAsStringAsync(Token);
+        string? code = null;
+        if (body.Length > 0 && body.TrimStart().StartsWith('{'))
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            code = json.RootElement.TryGetProperty("code", out var c) ? c.GetString() : null;
+        }
+
+        return (response.StatusCode, code);
+    }
 }
+

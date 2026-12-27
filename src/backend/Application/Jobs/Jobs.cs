@@ -22,16 +22,19 @@ public sealed record JobPage(
     IReadOnlyList<JobRow> Rows, int TotalRows, int Page, int PageSize, decimal ActiveTotal, int ActiveCount,
     decimal PlannedThisMonth, decimal Overdue);
 
-/// <summary>R5: overdue is computed for the organization's today.</summary>
-public sealed record LineEntry(int Year, int Month, decimal Amount, bool Overdue, int DaysLate);
+/// <summary>R5: overdue is computed for the organization's today; spec 0008 adds the line's id, state and collection.</summary>
+public sealed record LineEntry(
+    Guid Id, int Year, int Month, decimal Amount, RevenueLineState State, bool Overdue, int DaysLate, DateOnly? CollectedOn,
+    string? Note);
 
 public sealed record JobSource(Guid QuoteId, string Number, int Revision, decimal Amount);
 
 /// <summary>R7: the job, its source, its template and its lines with this quarter's planned amount.</summary>
+/// <remarks>Spec 0008: the version every action names, and what a cancellation would cancel (R6).</remarks>
 public sealed record JobDetail(
     JobRow Job, JobSource? Source, int StartYear, int StartMonth, AllocationKind Template, int? Installments,
     decimal? MonthlyAmount, int? EndYear, int? EndMonth, IReadOnlyList<LineEntry> Lines, decimal Overdue,
-    int QuarterYear, int Quarter, decimal QuarterPlanned);
+    int QuarterYear, int Quarter, decimal QuarterPlanned, int Version, int PendingCount, decimal PendingAmount);
 
 public sealed record JobLink(Guid QuoteId, Guid JobId, string Number);
 
@@ -85,10 +88,10 @@ internal static class JobRules
         _ => AllocationTemplate.Monthly(choice.MonthlyAmount ?? 0m, new Month(choice.EndYear!.Value, choice.EndMonth!.Value)),
     };
 
-    /// <summary>Collections come in spec 0008: nothing is collected yet.</summary>
+    /// <summary>Spec 0008, R8: collected and remaining from the lines; cancelled lines count in neither.</summary>
     public static JobRow Row(StoredJobRow row) => new(
         row.Id, JobNumber.Display(row.Number), row.Title, row.QuoteId, row.QuoteNumber, row.CustomerId, row.CustomerName,
-        row.ContractAmount, row.State, 0m, row.ContractAmount, row.ResponsibleUserId, row.ResponsibleName);
+        row.ContractAmount, row.State, row.Collected, row.Remaining, row.ResponsibleUserId, row.ResponsibleName);
 
     /// <summary>Checks the draft for this month in the organization's time zone and opens the job.</summary>
     public static async Task<Result<OpenedJob>> OpenAsync(IJobStore store, ICallerTenant tenant, ICallerIdentity caller,
@@ -212,9 +215,12 @@ internal sealed class ListJobsHandler(IJobStore store, ICallerIdentity caller, T
         var page = Math.Max(1, request.Page);
         var stored = await store.ListJobsAsync(responsible, page, JobRules.PageSize, cancellationToken);
         var current = Month.Of(JobRules.Today(time, await store.TimeZoneAsync(cancellationToken)));
-        var lines = await store.PendingLinesAsync(responsible, cancellationToken);
+        // Spec 0008, M-3: planned keeps collected lines, overdue counts pending lines of ended months on
+        // active and completed jobs (a cancelled job has none left); cancelled lines are in neither.
+        var lines = await store.PlanLinesAsync(responsible, cancellationToken);
         var planned = lines.Where(l => l.Year == current.Year && l.Month == current.Number).Sum(l => l.Amount);
-        var overdue = lines.Where(l => new Month(l.Year, l.Month) < current).Sum(l => l.Amount);
+        var overdue = lines.Where(l => l.State == RevenueLineState.Pending && new Month(l.Year, l.Month) < current)
+            .Sum(l => l.Amount);
         return Result<JobPage>.Success(new JobPage(stored.Rows.Select(JobRules.Row).ToList(), stored.TotalRows, page,
             JobRules.PageSize, stored.ActiveTotal, stored.ActiveCount, planned, overdue));
     }
@@ -235,17 +241,22 @@ internal sealed class GetJobHandler(IJobStore store, ICallerIdentity caller, Tim
         var today = JobRules.Today(time, await store.TimeZoneAsync(cancellationToken));
         var quarter = Quarter.Of(today);
         var lines = (await store.LinesAsync(job.Id, cancellationToken))
-            .OrderBy(l => l.Year).ThenBy(l => l.MonthNumber)
+            .OrderBy(l => l.Year).ThenBy(l => l.MonthNumber).ThenBy(l => l.Id)
             .Select(l => (Line: l, Status: l.StatusOn(today)))
             .ToList();
         var source = job.QuoteId is { } quoteId && await store.SourceAsync(quoteId, cancellationToken) is { } s
             ? new JobSource(s.QuoteId, s.Number, s.Revision, s.Amount)
             : null;
-        var quarterPlanned = lines.Where(x => Quarter.Of(x.Line.Month.First) == quarter).Sum(x => x.Line.Amount);
+        var quarterPlanned = lines
+            .Where(x => x.Line.State != RevenueLineState.Cancelled && Quarter.Of(x.Line.Month.First) == quarter)
+            .Sum(x => x.Line.Amount);
+        var pending = lines.Where(x => x.Line.State == RevenueLineState.Pending).ToList();
         return Result<JobDetail>.Success(new JobDetail(JobRules.Row(row), source, job.StartYear, job.StartMonth, job.Template,
             job.Installments, job.MonthlyAmount, job.EndYear, job.EndMonth,
-            lines.Select(x => new LineEntry(x.Line.Year, x.Line.MonthNumber, x.Line.Amount, x.Status.Overdue, x.Status.DaysLate)).ToList(),
-            lines.Where(x => x.Status.Overdue).Sum(x => x.Line.Amount), quarter.Year, quarter.Number, quarterPlanned));
+            lines.Select(x => new LineEntry(x.Line.Id, x.Line.Year, x.Line.MonthNumber, x.Line.Amount, x.Line.State,
+                x.Status.Overdue, x.Status.DaysLate, x.Line.CollectedOn, x.Line.Note)).ToList(),
+            lines.Where(x => x.Status.Overdue).Sum(x => x.Line.Amount), quarter.Year, quarter.Number, quarterPlanned,
+            job.Version, pending.Count, pending.Sum(x => x.Line.Amount)));
     }
 }
 
