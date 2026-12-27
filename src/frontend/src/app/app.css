@@ -1067,3 +1067,31 @@ fieldset:disabled .primary {
 .detail-job {
   font-weight: 600;
 }
+
+/* Spec 0008: shared dialogs and the collection states. */
+.primary.danger {
+  background: #b91c1c;
+}
+
+.dialog-subtitle {
+  margin: -10px 0 0;
+  font-size: 14px;
+  color: #475569;
+}
+
+.confirm-text p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.badge-collected,
+.badge-completed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-cancelled {
+  background: #e2e8f0;
+  color: #334155;
+}

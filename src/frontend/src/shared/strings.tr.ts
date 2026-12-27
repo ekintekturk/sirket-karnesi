@@ -1,6 +1,7 @@
 /** Every text the user sees. Turkish only (docs/domain.md). */
 export const strings = {
   brand: { first: 'ŞİRKET', second: 'KARNESİ' },
+  ui: { cancel: 'Vazgeç', working: 'Kaydediliyor…' },
   version: 'Şirket Karnesi v0.1',
   menu: {
     label: 'Ana menü',

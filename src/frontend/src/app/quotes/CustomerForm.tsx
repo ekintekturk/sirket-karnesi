@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { api } from '../../shared/api/client';
 import { strings } from '../../shared/strings.tr';
-import { Field } from './Field';
+import { Field } from '../../shared/ui/Field';
 import { customerErrors, splitTags } from './fields';
 import type { CustomerCard } from './pipelineApi';
 
