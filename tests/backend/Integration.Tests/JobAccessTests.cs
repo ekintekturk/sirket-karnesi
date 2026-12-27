@@ -48,6 +48,25 @@ public sealed class JobAccessTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task Other_roles_cannot_open_a_job()
+    {
+        await using var api = new TestApi(database);
+        var org = await PipelineWorld.CreateAsync(database, api, "Rol İş", "owner:Owner", "asli:Sales", "murat:Finance", "deniz:Viewer");
+        var customer = await org["owner"].AddCustomerAsync("Vega Lojistik");
+        var quote = await org["owner"].WonQuoteAsync(customer.Id);
+        var before = await database.JobSnapshotAsync(org.Id);
+
+        foreach (var who in new[] { "asli", "murat", "deniz" })
+        {
+            (await org[who].OpenFromQuoteAsync(quote, JobActions.OneOff).StatusAsync()).ShouldBe(HttpStatusCode.Forbidden, who);
+            (await org[who].OpenDirectAsync(customer.Id, org["asli"].UserId).StatusAsync()).ShouldBe(HttpStatusCode.Forbidden, who);
+        }
+
+        (await database.JobSnapshotAsync(org.Id)).ShouldBe(before);
+        (await org["owner"].OpenFromQuoteAsync(quote, JobActions.OneOff).StatusAsync()).ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
     public async Task Viewer_and_bad_tokens_are_refused()
     {
         await using var api = new TestApi(database);

@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quotes/{id}/job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OpenJobFromQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sign-in": {
         parameters: {
             query?: never;
@@ -244,6 +260,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListJobs"];
+        put?: never;
+        post: operations["OpenJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -290,10 +338,111 @@ export interface components {
             /** Format: uuid */
             responsibleUserId: string;
         };
+        JobDetailResponse: {
+            job: components["schemas"]["JobRowResponse"];
+            source: null | components["schemas"]["JobSourceResponse"];
+            /** Format: int32 */
+            startYear: number | string;
+            /** Format: int32 */
+            startMonth: number | string;
+            template: string;
+            /** Format: int32 */
+            installments: null | number | string;
+            /** Format: double */
+            monthlyAmount: null | number | string;
+            /** Format: int32 */
+            endYear: null | number | string;
+            /** Format: int32 */
+            endMonth: null | number | string;
+            lines: components["schemas"]["RevenueLineResponse"][];
+            /** Format: double */
+            overdue: number | string;
+            /** Format: int32 */
+            quarterYear: number | string;
+            /** Format: int32 */
+            quarter: number | string;
+            /** Format: double */
+            quarterPlanned: number | string;
+        };
+        JobPageResponse: {
+            rows: components["schemas"]["JobRowResponse"][];
+            /** Format: int32 */
+            totalRows: number | string;
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: double */
+            activeTotal: number | string;
+            /** Format: int32 */
+            activeCount: number | string;
+            /** Format: double */
+            plannedThisMonth: number | string;
+            /** Format: double */
+            overdue: number | string;
+        };
+        JobRowResponse: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            title: string;
+            /** Format: uuid */
+            quoteId: null | string;
+            quoteNumber: null | string;
+            /** Format: uuid */
+            customerId: string;
+            customerName: string;
+            /** Format: double */
+            contractAmount: number | string;
+            state: string;
+            /** Format: double */
+            collected: number | string;
+            /** Format: double */
+            remaining: number | string;
+            /** Format: uuid */
+            responsibleUserId: string;
+            responsibleName: string;
+        };
+        JobSourceResponse: {
+            /** Format: uuid */
+            quoteId: string;
+            number: string;
+            /** Format: int32 */
+            revision: number | string;
+            /** Format: double */
+            amount: number | string;
+        };
+        OpenedJobResponse: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+        };
         OpenedQuoteResponse: {
             /** Format: uuid */
             id: string;
             number: string;
+        };
+        OpenJobFromQuoteRequest: {
+            title: string;
+            /** Format: int32 */
+            startYear: number | string;
+            /** Format: int32 */
+            startMonth: number | string;
+            template: components["schemas"]["TemplateRequest"];
+        };
+        OpenJobRequest: {
+            /** Format: uuid */
+            customerId: string;
+            title: string;
+            /** Format: double */
+            amount: number | string;
+            /** Format: uuid */
+            responsibleUserId: string;
+            /** Format: int32 */
+            startYear: number | string;
+            /** Format: int32 */
+            startMonth: number | string;
+            template: components["schemas"]["TemplateRequest"];
         };
         OpenQuoteRequest: {
             /** Format: uuid */
@@ -371,6 +520,20 @@ export interface components {
             /** Format: uuid */
             responsibleUserId: string;
             responsibleName: string;
+            /** Format: uuid */
+            jobId?: null | string;
+            jobNumber?: null | string;
+        };
+        RevenueLineResponse: {
+            /** Format: int32 */
+            year: number | string;
+            /** Format: int32 */
+            month: number | string;
+            /** Format: double */
+            amount: number | string;
+            overdue: boolean;
+            /** Format: int32 */
+            daysLate: number | string;
         };
         ReviseRequest: {
             /** Format: double */
@@ -417,6 +580,17 @@ export interface components {
         };
         SystemStatusResponse: {
             status: string;
+        };
+        TemplateRequest: {
+            kind: string;
+            /** Format: int32 */
+            installments: null | number | string;
+            /** Format: double */
+            monthlyAmount: null | number | string;
+            /** Format: int32 */
+            endYear: null | number | string;
+            /** Format: int32 */
+            endMonth: null | number | string;
         };
     };
     responses: never;
@@ -523,6 +697,77 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    OpenJobFromQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenJobFromQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenedJobResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1273,6 +1518,165 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListJobs: {
+        parameters: {
+            query?: {
+                responsible?: string;
+                page?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    OpenJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenJobRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenedJobResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetailResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -913,3 +913,138 @@ fieldset:disabled .primary {
   gap: 8px;
   min-height: 32px;
 }
+
+/* Spec 0007: jobs and revenue plan. */
+.badge-active {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.badge-pending {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.badge-overdue {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.job-link {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.filters select {
+  min-height: 44px;
+}
+
+.breadcrumb {
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.job-head h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.job-source {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: #334155;
+}
+
+.job-body {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.job-plan {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.job-plan h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+.job-plan tfoot td,
+.job-plan tfoot th,
+.preview tfoot td,
+.preview tfoot th {
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.job-info {
+  flex: 0 0 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.job-info h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.job-info dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 14px;
+}
+
+.job-info dl > div {
+  display: contents;
+}
+
+.job-info dt {
+  color: #475569;
+}
+
+.job-info dd {
+  margin: 0;
+}
+
+.preview h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.preview th,
+.preview td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.preview .num {
+  text-align: right;
+}
+
+.field-label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.detail-job {
+  font-weight: 600;
+}

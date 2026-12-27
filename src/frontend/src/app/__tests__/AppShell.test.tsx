@@ -14,7 +14,7 @@ describe('AppShell', () => {
     expect(items.map((item) => item.textContent)).toEqual([
       'Karne',
       'Teklif Hattı',
-      'İşler ve GelirYakında',
+      'İşler ve Gelir',
       'GiderlerYakında',
       'HedeflerYakında',
       'AyarlarYakında',
@@ -23,7 +23,7 @@ describe('AppShell', () => {
 
   it('marks only Karne as the current page', () => {
     const menu = renderShell();
-    expect(menu.getAllByRole('link')).toHaveLength(2);
+    expect(menu.getAllByRole('link')).toHaveLength(3);
     expect(menu.getByRole('link', { name: 'Karne' })).toHaveAttribute('aria-current', 'page');
     expect(menu.getByRole('link', { name: 'Teklif Hattı' })).not.toHaveAttribute('aria-current');
   });
@@ -43,10 +43,25 @@ describe('AppShell', () => {
     expect(menu.getByRole('link', { name: 'Karne' })).not.toHaveAttribute('aria-current');
   });
 
+  it('marks İşler ve Gelir as the current page at its address (spec 0007)', () => {
+    render(
+      <AppShell onSignOut={() => undefined} page="jobs">
+        içerik
+      </AppShell>,
+    );
+    const menu = within(screen.getByRole('navigation', { name: 'Ana menü' }));
+    expect(menu.getByRole('link', { name: 'İşler ve Gelir' })).toHaveAttribute('href', '#/isler');
+    expect(menu.getByRole('link', { name: 'İşler ve Gelir' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(menu.getByRole('link', { name: 'Teklif Hattı' })).not.toHaveAttribute('aria-current');
+  });
+
   it('gives neither mouse nor keyboard a way into an upcoming item', async () => {
     const user = userEvent.setup();
     const buttons = renderShell().getAllByRole('button');
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(3);
     for (const button of buttons) {
       expect(button).toBeDisabled();
     }
