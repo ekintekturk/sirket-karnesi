@@ -18,11 +18,6 @@ export const listJobs = (responsible: string, page: number, signal: AbortSignal)
     }),
   );
 
-export const getJob = (id: string, signal: AbortSignal) =>
-  within<JobDetail>(signal, (s) =>
-    api.GET('/api/jobs/{id}', { params: { path: { id } }, signal: s }),
-  );
-
 /** Spec 0007: an opening's outcome; a conflict (409) means the quote already has a job (AC-1). */
 export type OpenAnswer =
   { kind: 'ok'; id: string; number: string } | { kind: 'conflict' } | { kind: 'failed' };
