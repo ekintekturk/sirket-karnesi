@@ -80,9 +80,12 @@ Canonical term = English (code, docs, specs). Turkish = UI and conversation.
 - **BR-7:** A WON Quote opens a Job; its contract amount = the latest revision's amount. A Job
   may also be opened without a Quote (direct contract). A Quote has at most one Job; the Job holds
   the link (ADR 0004).
-- **BR-8:** Job states: `ACTIVE → COMPLETED | CANCELLED`.
-- **BR-9:** Cancelling a Job cancels its PENDING Revenue lines (they leave the projection);
-  COLLECTED lines remain unchanged.
+- **BR-8:** Job states: `ACTIVE → COMPLETED → CANCELLED`, and `ACTIVE → CANCELLED` (spec 0008).
+  Only the Owner completes or cancels; neither is undone, and a job never returns to ACTIVE. A
+  COMPLETED job's pending lines stay collectable and count as overdue as before.
+- **BR-9:** Cancelling a Job cancels its PENDING Revenue lines (state CANCELLED: they leave the
+  overdue figure, the remaining amount and the projection); COLLECTED lines remain unchanged. A
+  CANCELLED job takes no collection and no undo.
 - **Allocation templates as built (spec 0007):** one-off (one line, the whole amount in the start
   month); N equal installments, N from 2 to 60 (BR-12 below; an amount too small to give every
   line more than ₺0 is refused, which only touches amounts under ₺18); monthly recurring with an
@@ -92,7 +95,9 @@ Canonical term = English (code, docs, specs). Turkish = UI and conversation.
   and manual lines come later.
 
 **Revenue lines & collection**
-- **BR-10:** Revenue line states: `PENDING → COLLECTED`.
+- **BR-10:** Revenue line states: `PENDING ⇄ COLLECTED` (Owner and Finance collect; the Owner
+  undoes a collection, which clears its date and note and never joins split lines again), and
+  `PENDING → CANCELLED` through BR-9 only (spec 0008).
 - **BR-11:** A line is **overdue** when it is PENDING and its period has ended: from the first day
   after the period's last day, in the tenant's time zone (a November line is overdue on 1 December).
   Overdue is computed, never stored.

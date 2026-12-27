@@ -22,7 +22,7 @@ boundaries that architecture tests can enforce.
 | `src/backend/Api` | Internal HTTP API: JWT auth, RBAC, composition root. | Internal endpoints. |
 | `src/backend/PublicApi` | Separate host: tokenized public quote view/approve only. | Public endpoints, public rate limits. |
 | `src/backend/Cli` | Operator commands: `migrate`, `org create`, `user set-password`. The only code that uses the migration role and the only place where a command names its own tenant. | Operator access. |
-| `src/frontend` | Vite multi-page: `app` (internal SPA) and `public-quote` (approval page). API client generated from OpenAPI. | UI. |
+| `src/frontend` | Vite multi-page: `app` (internal SPA) and `public-quote` (approval page). API client generated from OpenAPI. Pieces every screen shares (dialog, field, confirmation, state badge, not-found state) live in `src/shared/ui` (spec 0008). | UI. |
 
 ## Communication rules
 
