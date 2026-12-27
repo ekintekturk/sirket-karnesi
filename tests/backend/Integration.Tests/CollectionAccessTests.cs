@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using SirketKarnesi.Api;
+using SirketKarnesi.Application.Identity;
 using Xunit;
 
 namespace SirketKarnesi.Integration.Tests;
@@ -45,13 +46,23 @@ public sealed class CollectionAccessTests(DatabaseFixture database)
 
         var token = org["owner"].Client.DefaultRequestHeaders.Authorization!.Parameter!;
         var altered = token[..^4] + (token[^4] == 'A' ? "B" : "A") + token[^3..];
-        foreach (AuthenticationHeaderValue? header in new AuthenticationHeaderValue?[] { null, new("Bearer", "not-a-token"), new("Bearer", altered) })
+        // Review 0008, L-5: an expired session too, older than both the frozen and the real clock.
+        var frozen = api.Services.GetRequiredService<TimeProvider>().GetUtcNow();
+        var now = TimeProvider.System.GetUtcNow();
+        var expired = api.Services.GetRequiredService<ITokenIssuer>().IssueAccess(org["owner"].UserId, org.Id,
+            Domain.Tenancy.Role.Owner, (frozen < now ? frozen : now).AddMinutes(-16)).Token;
+        foreach (AuthenticationHeaderValue? header in new AuthenticationHeaderValue?[]
+        {
+            null, new("Bearer", "not-a-token"), new("Bearer", expired), new("Bearer", altered),
+        })
         {
             var client = api.Client("198.18.250.2");
             client.DefaultRequestHeaders.Authorization = header;
             var line = ownDetail.Lines[0].Id;
             (await client.PostAsJsonAsync($"/api/jobs/{own.Id}/lines/{line}/collection",
                 new CollectRequest("2026-12-27", "1", null, collected), PipelineWorld.Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            (await client.GetAsync($"/api/jobs/{own.Id}/lines/{line}/collection/preview?amount=1&date=2026-12-27", PipelineWorld.Token))
+                .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
             (await client.DeleteAsync($"/api/jobs/{own.Id}/lines/{line}/collection?version={collected}", PipelineWorld.Token))
                 .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
             (await client.PostAsJsonAsync($"/api/jobs/{own.Id}/complete", new JobVersionRequest(collected), PipelineWorld.Token))

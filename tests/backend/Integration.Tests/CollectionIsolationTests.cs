@@ -45,6 +45,11 @@ public sealed class CollectionIsolationTests(DatabaseFixture database)
         // Our job with their line in the address: the line is of another job (and organization).
         (await ours["owner"].CollectAsync(own.Id, foreignDetail.Lines[0].Id, ownDetail.Version, "1").StatusAsync())
             .ShouldBe(HttpStatusCode.NotFound);
+        // Review 0008, L-5: the same for the preview, and for undo on their collected line.
+        (await ours["owner"].PreviewAsync(own.Id, foreignDetail.Lines[0].Id, "1").StatusAsync())
+            .ShouldBe(HttpStatusCode.NotFound);
+        (await ours["owner"].UndoAsync(own.Id, foreignDetail.Lines[1].Id, ownDetail.Version).StatusAsync())
+            .ShouldBe(HttpStatusCode.NotFound);
         (await database.JobSnapshotAsync(theirs.Id)).ShouldBe(theirsBefore);
         (await database.JobSnapshotAsync(ours.Id)).ShouldBe(oursBefore);
     }
