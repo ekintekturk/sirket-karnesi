@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { exactAmount, shortDate } from '../../shared/money';
+import { exactAmount, longDate, shortDate } from '../../shared/money';
 import { strings } from '../../shared/strings.tr';
 import { Dialog } from '../../shared/ui/Dialog';
 import { Field } from '../../shared/ui/Field';
@@ -169,7 +169,7 @@ export function CollectDialog({
           ? text.done.partial(
               period,
               exactAmount(Number(known.collected)),
-              shortDate(day),
+              longDate(day),
               exactAmount(Number(known.rest)),
             )
           : text.done.collected,

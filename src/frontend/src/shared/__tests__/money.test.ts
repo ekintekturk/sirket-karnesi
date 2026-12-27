@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fullAmount, shortAmount, shortDate } from '../money';
+import { fullAmount, longDate, shortAmount, shortDate } from '../money';
 
 describe('money', () => {
   it('writes thousands as "bin" and millions as "Mn"', () => {
@@ -23,5 +23,10 @@ describe('money', () => {
 
   it('writes the day first', () => {
     expect(shortDate('2026-11-12')).toBe('12.11.2026');
+  });
+
+  it('writes a shown date with the month name (spec 0008, R10)', () => {
+    expect(longDate('2027-01-12')).toBe('12 Ocak 2027');
+    expect(longDate('2026-12-05')).toBe('5 Aralık 2026');
   });
 });

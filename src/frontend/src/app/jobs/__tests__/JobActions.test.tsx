@@ -97,7 +97,7 @@ describe('Job actions by role (spec 0008, R4–R7, AC-5–AC-8, AC-10)', () => {
 
     expect(screen.queryAllByRole('button')).toEqual([]);
     expect(within(plan).getAllByRole('row')[1]).toHaveTextContent(
-      'Eylül 2026₺220.000TAHSİL EDİLDİ02.10.2026——',
+      'Eylül 2026₺220.000TAHSİL EDİLDİ2 Ekim 2026——',
     );
   });
 });
@@ -112,7 +112,7 @@ describe('Undo, complete and cancel (spec 0008, R4–R6)', () => {
       screen.getByRole('button', { name: 'Eylül 2026 ₺220.000 tahsilatını geri al' }),
     );
     const dialog = screen.getByRole('dialog', { name: 'Tahsilatı geri al?' });
-    expect(dialog).toHaveTextContent('Eylül 2026 · ₺220.000 · 02.10.2026');
+    expect(dialog).toHaveTextContent('Eylül 2026 · ₺220.000 · 2 Ekim 2026');
     expect(dialog).toHaveTextContent(
       'Tahsilat silinir; satır yeniden bekleyen olur (dönemi bittiyse GECİKTİ). Tarih ve not temizlenir. Bölünmüş satırlar birleştirilmez.',
     );

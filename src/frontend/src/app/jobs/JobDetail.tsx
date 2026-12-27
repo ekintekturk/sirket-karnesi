@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { exactAmount, fullAmount, shortDate } from '../../shared/money';
+import { exactAmount, fullAmount, longDate } from '../../shared/money';
 import { strings } from '../../shared/strings.tr';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { NotFound } from '../../shared/ui/NotFound';
@@ -322,7 +322,7 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
                     <td>
                       <LineState line={line} />
                     </td>
-                    <td>{line.collectedOn ? shortDate(line.collectedOn) : '—'}</td>
+                    <td>{line.collectedOn ? longDate(line.collectedOn) : '—'}</td>
                     <td className="note-cell">{line.note ?? '—'}</td>
                     <td>
                       {line.state === 'Pending' && mayCollect && (
@@ -384,7 +384,7 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
       {open?.kind === 'undo' && (
         <ConfirmDialog
           title={text.undoConfirm.title}
-          subtitle={`${periodLabel(open.line.year, open.line.month)} · ${exactAmount(Number(open.line.amount))}${open.line.collectedOn ? ` · ${shortDate(open.line.collectedOn)}` : ''}`}
+          subtitle={`${periodLabel(open.line.year, open.line.month)} · ${exactAmount(Number(open.line.amount))}${open.line.collectedOn ? ` · ${longDate(open.line.collectedOn)}` : ''}`}
           confirmLabel={text.undoConfirm.confirm}
           busy={busy}
           error={failed ? text.refused.failed : undefined}

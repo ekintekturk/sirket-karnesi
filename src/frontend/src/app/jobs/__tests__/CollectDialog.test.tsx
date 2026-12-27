@@ -103,14 +103,14 @@ describe('Collect dialog (spec 0008, R1–R3, AC-2, AC-10)', () => {
     expect(sent).toEqual([{ date: '2026-12-27', amount: '100000', note: 'EFT', version: 3 }]);
     expect(
       await screen.findByText(
-        'Tahsilat kaydedildi: Eylül 2026, ₺100.000 (27.12.2026). Kalan ₺120.000 aynı dönemde bekliyor.',
+        'Tahsilat kaydedildi: Eylül 2026, ₺100.000 (27 Aralık 2026). Kalan ₺120.000 aynı dönemde bekliyor.',
       ),
     ).toBeInTheDocument();
     // The message comes at once; the refreshed plan follows it (the old one stays meanwhile).
     await screen.findByRole('button', { name: 'Eylül 2026 ₺100.000 tahsilatını geri al' });
     const plan = screen.getByRole('table', { name: 'Gelir planı' });
     const rows = within(plan).getAllByRole('row');
-    expect(rows[1]).toHaveTextContent('Eylül 2026₺100.000TAHSİL EDİLDİ20.12.2026EFTGeri al');
+    expect(rows[1]).toHaveTextContent('Eylül 2026₺100.000TAHSİL EDİLDİ20 Aralık 2026EFTGeri al');
     expect(rows[2]).toHaveTextContent('Eylül 2026₺120.000GECİKTİ · 88 gün——Tahsil et');
   });
 
