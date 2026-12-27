@@ -1,6 +1,6 @@
 # Spec 0007 — Jobs and revenue plan
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0007-plan.md`
 - Self-critique: done — gaps folded in, approved with the spec by Ekin Ilgın Tektürk, 2026-12-27
@@ -96,53 +96,53 @@ VAT; expenses; EventLog.
   invoices, VAT, EventLog, opening a job for a quote that is not KAZANILDI.
 
 ## Acceptance criteria
-- [ ] AC-1 — The Owner opens a job from a KAZANILDI quote with "İş aç": the contract amount is the
+- [x] AC-1 — The Owner opens a job from a KAZANILDI quote with "İş aç": the contract amount is the
   latest revision's, the customer and responsible person are the quote's, the title is editable;
   the quote row then shows the job number. A second attempt for the same quote, also two at the
   same moment, ends with one job; the other gets "Bu teklif için zaten bir iş açılmış." and writes
   nothing.
-- [ ] AC-2 — When the Owner closes a quote as Kazanıldı, the job dialog opens after the result is
+- [x] AC-2 — When the Owner closes a quote as Kazanıldı, the job dialog opens after the result is
   saved; leaving it with "Vazgeç" keeps the quote KAZANILDI without a job and "İş aç" stays
   available.
-- [ ] AC-3 — Opening a job for a quote in any other state (TASLAK, GÖNDERİLDİ, REVİZYONDA,
+- [x] AC-3 — Opening a job for a quote in any other state (TASLAK, GÖNDERİLDİ, REVİZYONDA,
   KAYBEDİLDİ, VAZGEÇİLDİ) is refused; Sales, Finance and Viewer get "forbidden" for every opening;
   nothing is written.
-- [ ] AC-4 — A job without a quote: customer picked or created in place; amount 0, a fraction and
+- [x] AC-4 — A job without a quote: customer picked or created in place; amount 0, a fraction and
   1.000.000.000.000 refused, 1 and 999.999.999.999 accepted; the responsible person must be an
   Owner or Sales user of the same organization; title 1–200 characters.
-- [ ] AC-5 — Numbering: an organization's first job is `JOB-0001`, shown `İŞ-0001`; 20 jobs opened
+- [x] AC-5 — Numbering: an organization's first job is `JOB-0001`, shown `İŞ-0001`; 20 jobs opened
   at the same moment get 20 different, consecutive numbers; two organizations count separately.
-- [ ] AC-6 — Templates: one-off makes one line; ₺100.000 in 3 installments makes ₺33.333,33,
+- [x] AC-6 — Templates: one-off makes one line; ₺100.000 in 3 installments makes ₺33.333,33,
   ₺33.333,33, ₺33.333,34; N of 1 and 61 refused; monthly ₺25.000 from Ocak 2027 to Haziran 2027
   makes 6 lines and a ₺150.000 contract; an end before the start, more than 60 months and a total
   over the limit are refused; start months 12 back and 24 ahead accepted, 13 back and 25 ahead
   refused, in the organization's time zone. For every template the lines add up exactly to the
   contract amount.
-- [ ] AC-7 — Overdue: a BEKLİYOR line for a month is BEKLİYOR until the month's last day 23:59 and
+- [x] AC-7 — Overdue: a BEKLİYOR line for a month is BEKLİYOR until the month's last day 23:59 and
   GECİKTİ from the next day 00:00 in the organization's time zone, with the right day count;
   tested for Europe/Istanbul and America/New_York at the same instant.
-- [ ] AC-8 — The list and the detail show what R6 and R7 describe, in the R9 formats: header
+- [x] AC-8 — The list and the detail show what R6 and R7 describe, in the R9 formats: header
   totals, columns, newest first, 50 per page, the "Sorumlu" filter; the source quote line or
   "Teklifsiz iş"; the plan table with its totals row; the job card with the template in words and
   this quarter's planned amount, the quarter taken in the organization's time zone.
-- [ ] AC-9 — Access: Sales sees only its own jobs, another's job is "not found" in the list and
+- [x] AC-9 — Access: Sales sees only its own jobs, another's job is "not found" in the list and
   the detail; Finance sees all and cannot open a job; the Viewer gets the no-access page and
   "forbidden" from the service; no, expired or altered sign-in gets "unauthorized" and writes
   nothing.
-- [ ] AC-10 — Tenant isolation: another organization's job, quote and customer ids give the same
+- [x] AC-10 — Tenant isolation: another organization's job, quote and customer ids give the same
   "not found" as unknown ids, on every job request; opening a job from another organization's won
   quote writes nothing in either organization; the new tables enforce row-level security for the
   application role, and a job can only refer to a quote and customer of its own organization.
-- [ ] AC-11 — The screens match the 0007 boards: empty list, loading, error with "Yeniden dene",
+- [x] AC-11 — The screens match the 0007 boards: empty list, loading, error with "Yeniden dene",
   no access, the job dialog with field errors and a preview that follows the template, the "already
   opened" message; the dialog can be completed with the keyboard alone.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
