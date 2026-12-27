@@ -16,7 +16,8 @@ the design (or a dated export), so verification compares against what was approv
 that changes later is a spec change (R-08).
 Write in the docs language (AGENTS.md, Language); field labels and Status values stay English.
 
-Then run a SELF-CRITIQUE pass as a hostile reader: which questions would a developer still have?
+Then run a SELF-CRITIQUE pass (specs only — full and mini; never for plans, clarify notes,
+triage or other analyses) as a hostile reader: which questions would a developer still have?
 (ambiguous criteria, missing boundary values, undefined error behavior). List each gap with your
 recommendation; I will approve which ones get folded in. A gap I leave open, and every clarify
 question still unanswered, stands in the spec where its answer will go as

@@ -9,8 +9,8 @@
 **Approvals: auto** — after the human approves the spec, plan approval and triage follow the independent reviewer's
 recommendation; ship, a Critical finding and a sensitive area stay human; `human` restores four human gates (ANEW-0013).
 **Start work** with `/new-feature` in lite (it chains the segments and asks at each human gate) or with
-`/analyze` in strict (one segment per role). Segment commands always stop (`workflows/segments.md`).
-**Language: chat=tr · docs=en** — protocol fields stay English (`docs/conventions.md`).
+`/analyze` in strict (one segment per role). Segment commands always stop (`workflows/segments.md`). After each ship: `/clear`, then `./scripts/status`.
+**Language: chat=tr · docs=en** — protocol fields stay English; agent models, output reading (`docs/conventions.md`).
 
 ## Invariant rules (these survive bootstrap — never delete or weaken them)
 

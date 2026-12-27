@@ -76,6 +76,22 @@
   `'1000'`), so a format check with a fixed width refuses the value that outgrows it: write
   `lpad(x, greatest(4, length(x)), '0')` when the width may grow (spec 0007, review M-1).
 
+## Agent work
+- **Subagent models** (`.claude/agents/`; a call may pass a cheaper model, never a costlier one
+  unasked):
+  - Opus: the first review of every feature, the first review in a sensitive area, and VERIFY in a
+    sensitive area.
+  - Sonnet: VERIFY outside a sensitive area, the re-review of a fix diff, rounds that change
+    documents only.
+  - Haiku: mechanical work — reading CI logs, git chores, commits, merges (`mechanic` agent).
+  - The triage record names the model of each round: one line `Model: <agent> <model>` under the
+    round's heading in the plan's `## Triage`, written with the next commit on the plan.
+- **Reading output:** read only the result and error lines of `scripts/check`, `scripts/gate` and CI
+  logs first (`tail`, `grep -E "CHECK|failed|error"`); open the details only when a result is red
+  or unclear.
+- **Self-critique** is for specs only (full and mini, `prompts/spec.md`); plans, clarify notes,
+  triage, reports and other analyses get none.
+
 ## Enforced by tooling
 - Compiler: nullable reference types on, warnings as errors.
 - `dotnet format --verify-no-changes`, ESLint, Prettier, `tsc --noEmit` (TypeScript strict).

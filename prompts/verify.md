@@ -48,4 +48,10 @@ Handoff: the round is recorded by whoever triages, never by QA — a clean VERIF
 `./scripts/gate triage NNNN --verify` with no finding (under Approvals: auto and outside a
 sensitive area, `--auto`). SHIP reads that record; without it status stays at VERIFY.
 Write in the docs language (AGENTS.md, Language); field labels and Status values stay English.
+
+FILE THE TABLE: the criterion ↔ evidence table, with the break used for each criterion, goes into
+the plan's `## Verify evidence` (specs/plans/<NNNN>-plan.md), one line per criterion with the commit
+it holds for (`AC-n — <test/observation> — break: <what> — @<sha>`). A later VERIFY round re-breaks
+and re-checks only the criteria whose code, tests or spec text changed since that line's commit
+(`git diff <sha>..HEAD`); every other criterion cites its line in the file, not a new run.
 ```

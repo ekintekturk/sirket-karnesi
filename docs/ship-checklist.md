@@ -15,3 +15,21 @@ table go there (or, with no host, are read in the plan and the spec).
 - [ ] No tests weakened, deleted, or skipped
 - [ ] `./scripts/doctor --strict` passes (CI enforces the spec/plan gates)
 
+
+## CI checks
+The required checks on the default branch: `doctor`, `check`, `gitleaks`, `smoke` (and `extension`).
+On a branch push `smoke` is skipped by design; it runs on the pull request and on the default
+branch. A ship message names the run link and the result only.
+
+## Rollback (the same for every feature)
+- Before the merge: close the pull request.
+- After the merge: a separate pull request that `git revert`s the squash commit; the human merges it.
+- A feature with a migration: locally `docker compose down -v`, then `docker compose up --build`
+  (this also removes the local sample data). There is no deploy.
+
+## Gate messages
+Approval, triage and ship messages stay short: the decision, its rationale, a table. They link to
+this file for the CI checks, the rollback and the gates above instead of writing them out again.
+Only what is particular to this feature is written (its migration, its deliberate differences,
+its temporary folders). After a ship, the message ends with:
+"Yeni oturum önerilir: /clear, sonra ./scripts/status".
