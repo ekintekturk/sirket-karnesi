@@ -981,14 +981,7 @@ fieldset:disabled .primary {
   color: #334155;
 }
 
-.job-body {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-}
-
 .job-plan {
-  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -1006,10 +999,10 @@ fieldset:disabled .primary {
 }
 
 .job-info {
-  flex: 0 0 340px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 16px;
+  margin: 0 0 20px;
 }
 
 .job-info h2 {
@@ -1093,5 +1086,46 @@ fieldset:disabled .primary {
 
 .badge-cancelled {
   background: #e2e8f0;
+  color: #334155;
+}
+
+.job-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.job-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.secondary.danger {
+  border-color: #b91c1c;
+  color: #b91c1c;
+}
+
+.job > .notice {
+  margin: 0 0 16px;
+}
+
+.link-button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.note-cell {
+  max-width: 220px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
   color: #334155;
 }

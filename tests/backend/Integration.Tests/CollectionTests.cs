@@ -45,7 +45,8 @@ public sealed class CollectionTests(DatabaseFixture database)
             d => (d.Job.Collected, d.Job.Remaining, d.Overdue).ShouldBe((66_666.67m, 33_333.33m, 33_333.33m)),
             d => d.Lines[1].Overdue.ShouldBeFalse(),
             d => d.Version.ShouldBe(2),
-            d => (d.PendingCount, d.PendingAmount).ShouldBe((1, 33_333.33m)));
+            d => (d.PendingCount, d.PendingAmount).ShouldBe((1, 33_333.33m)),
+            d => (d.Today, d.EarliestCollection).ShouldBe(("2026-12-27", "2025-12-01")));
         var page = await org["mert"].JobsAsync();
         var row = page.Rows.Single(r => r.Id == job.Id);
         (row.Collected, row.Remaining, page.Overdue).ShouldBe((66_666.67m, 33_333.33m, 33_333.33m));

@@ -454,6 +454,8 @@ export interface components {
             pendingCount: number | string;
             /** Format: double */
             pendingAmount: number | string;
+            today: string;
+            earliestCollection: string;
         };
         JobPageResponse: {
             rows: components["schemas"]["JobRowResponse"][];

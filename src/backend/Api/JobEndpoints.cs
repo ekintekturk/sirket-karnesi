@@ -36,11 +36,15 @@ public sealed record RevenueLineResponse(
 
 public sealed record JobSourceResponse(Guid QuoteId, string Number, int Revision, decimal Amount);
 
-/// <summary>Version: what every action on the job names (spec 0008); pending count and amount: what a cancel cancels.</summary>
+/// <summary>
+/// Version: what every action on the job names (spec 0008); pending count and amount: what a cancel cancels;
+/// today and the earliest collection date in the organization's time zone, as YYYY-MM-DD (R2).
+/// </summary>
 public sealed record JobDetailResponse(
     JobRowResponse Job, JobSourceResponse? Source, int StartYear, int StartMonth, string Template, int? Installments,
     decimal? MonthlyAmount, int? EndYear, int? EndMonth, IReadOnlyList<RevenueLineResponse> Lines, decimal Overdue,
-    int QuarterYear, int Quarter, decimal QuarterPlanned, int Version, int PendingCount, decimal PendingAmount);
+    int QuarterYear, int Quarter, decimal QuarterPlanned, int Version, int PendingCount, decimal PendingAmount, string Today,
+    string EarliestCollection);
 
 /// <summary>Date as YYYY-MM-DD; amount as a culture-invariant string ("10000.50"); the job version the caller saw.</summary>
 public sealed record CollectRequest(string Date, string Amount, string? Note, int Version);
@@ -199,7 +203,9 @@ internal static class JobEndpoints
             d.StartYear, d.StartMonth, d.Template.ToString(), d.Installments, d.MonthlyAmount, d.EndYear, d.EndMonth,
             d.Lines.Select(l => new RevenueLineResponse(l.Id, l.Year, l.Month, l.Amount, l.State.ToString(), l.Overdue, l.DaysLate,
                 l.CollectedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), l.Note)).ToList(),
-            d.Overdue, d.QuarterYear, d.Quarter, d.QuarterPlanned, d.Version, d.PendingCount, d.PendingAmount));
+            d.Overdue, d.QuarterYear, d.Quarter, d.QuarterPlanned, d.Version, d.PendingCount, d.PendingAmount,
+            d.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            d.EarliestCollection.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
     }
 
     /// <summary>The exact name only (trap T20).</summary>

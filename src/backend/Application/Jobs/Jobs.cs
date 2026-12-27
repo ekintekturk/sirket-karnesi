@@ -34,7 +34,8 @@ public sealed record JobSource(Guid QuoteId, string Number, int Revision, decima
 public sealed record JobDetail(
     JobRow Job, JobSource? Source, int StartYear, int StartMonth, AllocationKind Template, int? Installments,
     decimal? MonthlyAmount, int? EndYear, int? EndMonth, IReadOnlyList<LineEntry> Lines, decimal Overdue,
-    int QuarterYear, int Quarter, decimal QuarterPlanned, int Version, int PendingCount, decimal PendingAmount);
+    int QuarterYear, int Quarter, decimal QuarterPlanned, int Version, int PendingCount, decimal PendingAmount,
+    DateOnly Today, DateOnly EarliestCollection);
 
 public sealed record JobLink(Guid QuoteId, Guid JobId, string Number);
 
@@ -256,7 +257,7 @@ internal sealed class GetJobHandler(IJobStore store, ICallerIdentity caller, Tim
             lines.Select(x => new LineEntry(x.Line.Id, x.Line.Year, x.Line.MonthNumber, x.Line.Amount, x.Line.State,
                 x.Status.Overdue, x.Status.DaysLate, x.Line.CollectedOn, x.Line.Note)).ToList(),
             lines.Where(x => x.Status.Overdue).Sum(x => x.Line.Amount), quarter.Year, quarter.Number, quarterPlanned,
-            job.Version, pending.Count, pending.Sum(x => x.Line.Amount)));
+            job.Version, pending.Count, pending.Sum(x => x.Line.Amount), today, RevenueLine.EarliestCollection(today)));
     }
 }
 

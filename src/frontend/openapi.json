@@ -2087,7 +2087,9 @@
           "quarterPlanned",
           "version",
           "pendingCount",
-          "pendingAmount"
+          "pendingAmount",
+          "today",
+          "earliestCollection"
         ],
         "type": "object",
         "properties": {
@@ -2220,6 +2222,12 @@
               "string"
             ],
             "format": "double"
+          },
+          "today": {
+            "type": "string"
+          },
+          "earliestCollection": {
+            "type": "string"
           }
         }
       },
