@@ -97,11 +97,24 @@ function reasons(detail: unknown): Record<string, string> {
   return found;
 }
 
+/** Every call of the job detail gives up after ten seconds, as reads do (review 0008, L-4). */
+async function limited<T>(signal: AbortSignal | undefined, ask: (s: AbortSignal) => Promise<T>) {
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(), 10_000);
+  try {
+    return await ask(signal ? AbortSignal.any([signal, late.signal]) : late.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function acting(
-  ask: () => Promise<{ data?: { version: number | string }; error?: unknown; response: Response }>,
+  ask: (
+    signal: AbortSignal,
+  ) => Promise<{ data?: { version: number | string }; error?: unknown; response: Response }>,
 ): Promise<ActionAnswer> {
   try {
-    const { data, error, response } = await ask();
+    const { data, error, response } = await limited(undefined, ask);
     if (response.ok && data) {
       return { kind: 'ok', version: Number(data.version) };
     }
@@ -129,28 +142,38 @@ export interface CollectBody {
 }
 
 export const collectLine = (jobId: string, lineId: string, body: CollectBody) =>
-  acting(() =>
+  acting((signal) =>
     api.POST('/api/jobs/{id}/lines/{lineId}/collection', {
       params: { path: { id: jobId, lineId } },
       body,
+      signal,
     }),
   );
 
 export const undoCollection = (jobId: string, lineId: string, version: number) =>
-  acting(() =>
+  acting((signal) =>
     api.DELETE('/api/jobs/{id}/lines/{lineId}/collection', {
       params: { path: { id: jobId, lineId }, query: { version } },
+      signal,
     }),
   );
 
 export const completeJob = (jobId: string, version: number) =>
-  acting(() =>
-    api.POST('/api/jobs/{id}/complete', { params: { path: { id: jobId } }, body: { version } }),
+  acting((signal) =>
+    api.POST('/api/jobs/{id}/complete', {
+      params: { path: { id: jobId } },
+      body: { version },
+      signal,
+    }),
   );
 
 export const cancelJob = (jobId: string, version: number) =>
-  acting(() =>
-    api.POST('/api/jobs/{id}/cancel', { params: { path: { id: jobId } }, body: { version } }),
+  acting((signal) =>
+    api.POST('/api/jobs/{id}/cancel', {
+      params: { path: { id: jobId } },
+      body: { version },
+      signal,
+    }),
   );
 
 /** The service computes the preview (the screen computes no money); null when the input is not valid. */
@@ -162,10 +185,12 @@ export async function previewCollection(
   signal: AbortSignal,
 ): Promise<CollectionPreview | null> {
   try {
-    const { data, response } = await api.GET('/api/jobs/{id}/lines/{lineId}/collection/preview', {
-      params: { path: { id: jobId, lineId }, query: { amount, date } },
-      signal,
-    });
+    const { data, response } = await limited(signal, (s) =>
+      api.GET('/api/jobs/{id}/lines/{lineId}/collection/preview', {
+        params: { path: { id: jobId, lineId }, query: { amount, date } },
+        signal: s,
+      }),
+    );
     return response.ok && data ? data : null;
   } catch {
     return null;
