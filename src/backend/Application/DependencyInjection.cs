@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Application.Identity;
+using SirketKarnesi.Application.Jobs;
 using SirketKarnesi.Application.Pipeline;
 using SirketKarnesi.Application.QuotePipeline;
 using SirketKarnesi.Application.Scorecard;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<IRequestHandler<GetCurrentSessionQuery, CurrentSession>, GetCurrentSessionHandler>();
         services.AddScoped<IRequestHandler<GetScorecardQuery, Scorecard.Scorecard>, GetScorecardHandler>();
         AddQuotePipeline(services);
+        AddJobs(services);
         return services;
     }
 
@@ -51,6 +53,17 @@ public static class DependencyInjection
         services.AddScoped<IRequestHandler<SendQuoteCommand, QuoteChanged>, SendQuoteHandler>();
         services.AddScoped<IRequestHandler<CloseQuoteCommand, QuoteChanged>, CloseQuoteHandler>();
         services.AddScoped<IRequestHandler<ListResponsiblesQuery, IReadOnlyList<PipelinePerson>>, ListResponsiblesHandler>();
+    }
+
+    private static void AddJobs(IServiceCollection services)
+    {
+        services.AddScoped<IRequestHandler<OpenJobFromQuoteCommand, OpenedJob>, OpenJobFromQuoteHandler>();
+        services.AddScoped<IValidator<OpenJobFromQuoteCommand>, OpenJobFromQuoteValidator>();
+        services.AddScoped<IRequestHandler<OpenJobCommand, OpenedJob>, OpenJobHandler>();
+        services.AddScoped<IValidator<OpenJobCommand>, OpenJobValidator>();
+        services.AddScoped<IRequestHandler<ListJobsQuery, JobPage>, ListJobsHandler>();
+        services.AddScoped<IRequestHandler<GetJobQuery, JobDetail>, GetJobHandler>();
+        services.AddScoped<IRequestHandler<JobsOfQuotesQuery, IReadOnlyList<JobLink>>, JobsOfQuotesHandler>();
     }
 
     /// <summary>Commands that name their own tenant. Registered by the Cli only, never by a web host.</summary>

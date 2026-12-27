@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.Jobs;
 using SirketKarnesi.Application.QuotePipeline;
 using SirketKarnesi.Domain.Common;
 using SirketKarnesi.Domain.QuotePipeline;
@@ -13,7 +14,7 @@ public sealed record CustomerRequest(string Name, string? Contact, IReadOnlyList
 
 public sealed record QuoteRowResponse(
     Guid Id, string Number, string Title, int CurrentRevision, Guid CustomerId, string CustomerName, decimal Amount,
-    string State, int? AgeDays, Guid ResponsibleUserId, string ResponsibleName);
+    string State, int? AgeDays, Guid ResponsibleUserId, string ResponsibleName, Guid? JobId = null, string? JobNumber = null);
 
 /// <summary>Rates are fractions (0.75 = %75); null when no quote was won or lost this quarter.</summary>
 public sealed record FiguresResponse(int Year, int Quarter, int Won, int Lost, decimal? WinRateByCount, decimal? WinRateByAmount);
@@ -212,8 +213,9 @@ internal static class QuotePipelineEndpoints
 
         var p = result.Value;
         var f = p.Figures;
-        return TypedResults.Ok(new QuotePageResponse(p.Rows.Select(Row).ToList(), p.OpenTotal, p.OpenCount, p.TotalRows, p.Page,
-            p.PageSize, new FiguresResponse(f.Year, f.Quarter, f.Won, f.Lost, f.WinRateByCount, f.WinRateByAmount)));
+        var jobs = await JobsAsync(dispatcher, p.Rows, cancellationToken);
+        return TypedResults.Ok(new QuotePageResponse(p.Rows.Select(r => Row(r, jobs)).ToList(), p.OpenTotal, p.OpenCount, p.TotalRows,
+            p.Page, p.PageSize, new FiguresResponse(f.Year, f.Quarter, f.Won, f.Lost, f.WinRateByCount, f.WinRateByAmount)));
     }
 
     private static async Task<Results<Ok<IReadOnlyList<PersonResponse>>, ProblemHttpResult>> ListResponsiblesAsync(
@@ -236,7 +238,8 @@ internal static class QuotePipelineEndpoints
         }
 
         var detail = result.Value;
-        return TypedResults.Ok(new QuoteDetailResponse(Row(detail.Quote), Card(detail.Customer),
+        var jobs = await JobsAsync(dispatcher, [detail.Quote], cancellationToken);
+        return TypedResults.Ok(new QuoteDetailResponse(Row(detail.Quote, jobs), Card(detail.Customer),
             detail.Revisions.Select(r => new RevisionResponse(r.RevisionNo, r.Amount, r.ScopeNote, r.CreatedOn)).ToList(),
             detail.Version,
             detail.Result is { } r
@@ -266,8 +269,23 @@ internal static class QuotePipelineEndpoints
 
     private static CustomerResponse Card(CustomerCard card) => new(card.Id, card.Name, card.Contact, card.Tags);
 
-    private static QuoteRowResponse Row(QuoteRow row) => new(row.Id, row.Number, row.Title, row.CurrentRevision, row.CustomerId,
-        row.CustomerName, row.Amount, row.State.ToString(), row.AgeDays, row.ResponsibleUserId, row.ResponsibleName);
+    /// <summary>Spec 0007, R1: a won quote's job, asked of the Jobs feature through its request.</summary>
+    private static async Task<IReadOnlyDictionary<Guid, JobLink>> JobsAsync(
+        IDispatcher dispatcher, IReadOnlyList<QuoteRow> rows, CancellationToken cancellationToken)
+    {
+        var won = rows.Where(r => r.State == QuoteState.Won).Select(r => r.Id).ToList();
+        if (won.Count == 0)
+        {
+            return new Dictionary<Guid, JobLink>();
+        }
+
+        var result = await dispatcher.SendAsync(new JobsOfQuotesQuery(won), cancellationToken);
+        return result.IsSuccess ? result.Value.ToDictionary(j => j.QuoteId) : new Dictionary<Guid, JobLink>();
+    }
+
+    private static QuoteRowResponse Row(QuoteRow row, IReadOnlyDictionary<Guid, JobLink> jobs) => new(row.Id, row.Number, row.Title,
+        row.CurrentRevision, row.CustomerId, row.CustomerName, row.Amount, row.State.ToString(), row.AgeDays, row.ResponsibleUserId,
+        row.ResponsibleName, jobs.GetValueOrDefault(row.Id)?.JobId, jobs.GetValueOrDefault(row.Id)?.Number);
 
     private static ProblemHttpResult Problem(Error error) => TypedResults.Problem(
         statusCode: error.Code switch

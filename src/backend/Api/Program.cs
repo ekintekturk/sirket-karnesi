@@ -70,6 +70,7 @@ app.MapSystemStatus();
 app.MapAuth();
 app.MapScorecard();
 app.MapQuotePipeline();
+app.MapJobs();
 app.Run();
 
 namespace SirketKarnesi.Api
