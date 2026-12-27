@@ -82,6 +82,183 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                     b.ToTable("sign_in_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("SirketKarnesi.Domain.Jobs.Job", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("ContractAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("contract_amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<int?>("EndMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("end_month");
+
+                    b.Property<int?>("EndYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("end_year");
+
+                    b.Property<int?>("Installments")
+                        .HasColumnType("integer")
+                        .HasColumnName("installments");
+
+                    b.Property<decimal?>("MonthlyAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("monthly_amount");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("number");
+
+                    b.Property<Guid?>("QuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_id");
+
+                    b.Property<Guid>("ResponsibleUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("responsible_user_id");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<int>("StartMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("start_month");
+
+                    b.Property<int>("StartYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("start_year");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Template")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("template");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_jobs");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_jobs_tenant_id_id");
+
+                    b.HasIndex("TenantId", "CreatedByUserId")
+                        .HasDatabaseName("ix_jobs_tenant_id_created_by_user_id");
+
+                    b.HasIndex("TenantId", "CustomerId")
+                        .HasDatabaseName("ix_jobs_tenant_id_customer_id");
+
+                    b.HasIndex("TenantId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_jobs_tenant_id_number");
+
+                    b.HasIndex("TenantId", "QuoteId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_jobs_tenant_id_quote_id")
+                        .HasFilter("quote_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "ResponsibleUserId")
+                        .HasDatabaseName("ix_jobs_tenant_id_responsible_user_id");
+
+                    b.ToTable("jobs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_jobs_contract_amount", "contract_amount > 0 AND contract_amount <= 999999999999 AND contract_amount = trunc(contract_amount)");
+
+                            t.HasCheckConstraint("ck_jobs_number", "number = 'JOB-' || lpad(sequence::text, 4, '0')");
+
+                            t.HasCheckConstraint("ck_jobs_start_month", "start_month BETWEEN 1 AND 12");
+
+                            t.HasCheckConstraint("ck_jobs_state", "state IN ('Active')");
+
+                            t.HasCheckConstraint("ck_jobs_template", "template IN ('OneOff', 'EqualInstallments', 'MonthlyRecurring')");
+
+                            t.HasCheckConstraint("ck_jobs_template_fields", "(template = 'EqualInstallments') = (installments IS NOT NULL) AND (template = 'MonthlyRecurring') = (monthly_amount IS NOT NULL AND end_year IS NOT NULL AND end_month IS NOT NULL) AND (template = 'MonthlyRecurring' OR (end_year IS NULL AND end_month IS NULL))");
+                        });
+                });
+
+            modelBuilder.Entity("SirketKarnesi.Domain.Jobs.RevenueLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<int>("MonthNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("month_number");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_revenue_lines");
+
+                    b.HasIndex("TenantId", "JobId", "Year", "MonthNumber")
+                        .HasDatabaseName("ix_revenue_lines_tenant_id_job_id_year_month_number");
+
+                    b.ToTable("revenue_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_revenue_lines_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_revenue_lines_month", "month_number BETWEEN 1 AND 12");
+
+                            t.HasCheckConstraint("ck_revenue_lines_state", "state IN ('Pending')");
+                        });
+                });
+
             modelBuilder.Entity("SirketKarnesi.Domain.QuotePipeline.Customer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -408,6 +585,65 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_sign_in_sessions_users_user_id");
+                });
+
+            modelBuilder.Entity("SirketKarnesi.Domain.Jobs.Job", b =>
+                {
+                    b.HasOne("SirketKarnesi.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_jobs_organizations_tenant_id");
+
+                    b.HasOne("SirketKarnesi.Domain.Tenancy.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CreatedByUserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_jobs_users_created_by");
+
+                    b.HasOne("SirketKarnesi.Domain.QuotePipeline.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CustomerId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_jobs_customers");
+
+                    b.HasOne("SirketKarnesi.Domain.QuotePipeline.Quote", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "QuoteId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_jobs_quotes");
+
+                    b.HasOne("SirketKarnesi.Domain.Tenancy.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ResponsibleUserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_jobs_users_responsible");
+                });
+
+            modelBuilder.Entity("SirketKarnesi.Domain.Jobs.RevenueLine", b =>
+                {
+                    b.HasOne("SirketKarnesi.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_revenue_lines_organizations_tenant_id");
+
+                    b.HasOne("SirketKarnesi.Domain.Jobs.Job", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "JobId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_revenue_lines_jobs");
                 });
 
             modelBuilder.Entity("SirketKarnesi.Domain.QuotePipeline.Customer", b =>
