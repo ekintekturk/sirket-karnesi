@@ -1,6 +1,6 @@
 # Spec 0008 — Collections
 
-- Status: Approved
+- Status: In progress
 - Mode: lite
 - Plan: `specs/plans/0008-plan.md`
 - Self-critique: done — G1–G7 folded in, approved by Ekin Ilgın Tektürk, 2026-12-27
