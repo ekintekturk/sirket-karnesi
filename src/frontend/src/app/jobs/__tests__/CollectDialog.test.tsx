@@ -205,6 +205,10 @@ describe('Collect dialog helpers', () => {
     expect(plainAmount('1.100.000')).toBe('1100000');
     expect(plainAmount('-5')).toBeNull();
     expect(plainAmount('abc')).toBeNull();
+    expect(plainAmount('100.5')).toBeNull();
+    expect(plainAmount('1.00.000')).toBeNull();
+    expect(plainAmount('100,5')).toBe('100.5');
+    expect(plainAmount('220000')).toBe('220000');
   });
 
   it.each([

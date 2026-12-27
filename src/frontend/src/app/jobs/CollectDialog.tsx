@@ -40,8 +40,12 @@ export function isoDay(typed: string): string | null {
  * screen computes no money (spec 0008, R1). Null when it is not a number.
  */
 export function plainAmount(typed: string): string | null {
-  const plain = typed.trim().replace(/\./g, '').replace(',', '.');
-  return /^\d+(\.\d+)?$/.test(plain) ? plain : null;
+  const trimmed = typed.trim();
+  // A dot only groups thousands ("1.100.000"); "100.5" is no amount, never ₺1.005 (review 0008, L-1).
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d+)?$/.test(trimmed)) {
+    return null;
+  }
+  return trimmed.replace(/\./g, '').replace(',', '.');
 }
 
 type Errors = Partial<Record<'date' | 'amount' | 'note', string>>;
