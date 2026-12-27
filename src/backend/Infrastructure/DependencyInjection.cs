@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Application.Identity;
+using SirketKarnesi.Application.Jobs;
 using SirketKarnesi.Application.QuotePipeline;
 using SirketKarnesi.Application.Scorecard;
 using SirketKarnesi.Application.SystemStatus;
@@ -35,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<IOrganizationStore, OrganizationStore>();
         services.AddScoped<IScorecardReader, ScorecardReader>();
         services.AddScoped<IPipelineStore, PipelineStore>();
+        services.AddScoped<IJobStore, JobStore>();
         services.AddSingleton<ISignInLookup, SignInLookup>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(new AuthSettings(configuration));

@@ -6,7 +6,7 @@ import { type Identity, roleLabel } from './Scorecard';
 const { menu } = strings;
 
 /** The pages reached by address (spec 0005: no router package for two pages). */
-export type Page = 'scorecard' | 'quotes';
+export type Page = 'scorecard' | 'quotes' | 'jobs';
 
 const pages = [
   {
@@ -21,14 +21,25 @@ const pages = [
     label: menu.quotes,
     icon: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7',
   },
+  {
+    page: 'jobs' as Page,
+    href: '#/isler',
+    label: menu.jobs,
+    icon: 'M3 8h18v12H3zM9 8V4h6v4',
+  },
 ];
 
 const upcoming = [
-  { label: menu.jobs, icon: 'M3 8h18v12H3zM9 8V4h6v4' },
   { label: menu.expenses, icon: 'M3 6h18v12H3zM3 11h18' },
   { label: menu.targets, icon: 'M5 21V4h12l-2 4 2 4H5' },
   { label: menu.settings, icon: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4' },
 ];
+
+const titles: Record<Page, string> = {
+  scorecard: menu.scorecard,
+  quotes: menu.quotes,
+  jobs: menu.jobs,
+};
 
 /** Initials of the first and last word: "Ayşe Yılmaz" → "AY". */
 const initials = (name: string) => {
@@ -115,7 +126,7 @@ export function AppShell({
       </div>
       <div className="page">
         <header>
-          <span className="header-title">{page === 'quotes' ? menu.quotes : menu.scorecard}</span>
+          <span className="header-title">{titles[page]}</span>
           <div className="header-user">
             {identity && (
               <>

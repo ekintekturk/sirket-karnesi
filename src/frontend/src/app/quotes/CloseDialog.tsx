@@ -13,7 +13,8 @@ export function CloseDialog({
   onClose,
 }: {
   detail: QuoteDetail;
-  onDone: (answer: ActionAnswer) => void;
+  /** The outcome goes along, so a won quote can go on to the job dialog (spec 0007, R1). */
+  onDone: (answer: ActionAnswer, outcome: string) => void;
   onClose: () => void;
 }) {
   const { quote } = detail;
@@ -46,7 +47,7 @@ export function CloseDialog({
       Number(detail.version),
     );
     setSaving(false);
-    onDone(answer);
+    onDone(answer, outcome);
   }
 
   const hints: Record<string, string> = { Won: text.wonHint, Abandoned: text.abandonedHint };

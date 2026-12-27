@@ -11,6 +11,9 @@ export interface Identity {
   organizationName: string;
   userName: string;
   role: string;
+  /** The organization's current month, computed by the service (spec 0007, R4). */
+  year?: number;
+  month?: number;
 }
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'empty'; card: Card };
@@ -79,8 +82,18 @@ export async function askIdentity(signal: AbortSignal): Promise<Identity | null>
     return null;
   }
   const { organizationName, userName, role } = data;
-  return { organizationName, userName, role };
+  const { year, month } = data as { year?: unknown; month?: unknown };
+  return { organizationName, userName, role, ...periodOf(year, month) };
 }
+
+/** The service's month, when it gave one as numbers. */
+const periodOf = (year: unknown, month: unknown) =>
+  Number.isInteger(Number(year)) &&
+  Number.isInteger(Number(month)) &&
+  year !== null &&
+  month !== null
+    ? { year: Number(year), month: Number(month) }
+    : {};
 
 export const roleLabel = (role: string) => strings.roles[role] ?? role;
 

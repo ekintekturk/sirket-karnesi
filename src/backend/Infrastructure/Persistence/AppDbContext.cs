@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Domain.Identity;
+using SirketKarnesi.Domain.Jobs;
 using SirketKarnesi.Domain.QuotePipeline;
 using SirketKarnesi.Domain.Tenancy;
 
@@ -20,6 +21,10 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
     public DbSet<Quote> Quotes => Set<Quote>();
 
     public DbSet<QuoteRevision> QuoteRevisions => Set<QuoteRevision>();
+
+    public DbSet<Job> Jobs => Set<Job>();
+
+    public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
 
     /// <summary>Null matches nothing; TenantGuardInterceptor throws before such a query is sent.</summary>
     private Guid? CurrentTenantId => tenant.TenantId;
@@ -171,6 +176,82 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
                 .OnDelete(DeleteBehavior.Restrict);
             revision.HasQueryFilter(r => r.TenantId == CurrentTenantId);
         });
+
+        // Spec 0007: a job and its revenue lines; every reference carries the tenant (ADR 0003).
+        modelBuilder.Entity<Job>(job =>
+        {
+            job.ToTable("jobs", table =>
+            {
+                table.HasCheckConstraint("ck_jobs_state", "state IN ('Active')");
+                table.HasCheckConstraint("ck_jobs_template", "template IN ('OneOff', 'EqualInstallments', 'MonthlyRecurring')");
+                table.HasCheckConstraint("ck_jobs_contract_amount", "contract_amount > 0 AND contract_amount <= 999999999999 "
+                    + "AND contract_amount = trunc(contract_amount)");
+                table.HasCheckConstraint("ck_jobs_start_month", "start_month BETWEEN 1 AND 12");
+                table.HasCheckConstraint("ck_jobs_number", "number = 'JOB-' || lpad(sequence::text, greatest(4, length(sequence::text)), '0')");
+                table.HasCheckConstraint("ck_jobs_template_fields",
+                    "(template = 'EqualInstallments') = (installments IS NOT NULL) "
+                    + "AND (template = 'MonthlyRecurring') = (monthly_amount IS NOT NULL AND end_year IS NOT NULL AND end_month IS NOT NULL) "
+                    + "AND (template = 'MonthlyRecurring' OR (end_year IS NULL AND end_month IS NULL))");
+            });
+            job.HasKey(j => j.Id);
+            job.Property(j => j.Id).ValueGeneratedNever();
+            job.HasAlternateKey(j => new { j.TenantId, j.Id }).HasName("ak_jobs_tenant_id_id");
+            job.Property(j => j.Number).HasMaxLength(20);
+            job.Property(j => j.Title).HasMaxLength(Job.TitleMaxLength);
+            job.Property(j => j.State).HasConversion<string>().HasMaxLength(20);
+            job.Property(j => j.Template).HasConversion<string>().HasMaxLength(20);
+            job.Property(j => j.ContractAmount).HasPrecision(18, 2);
+            job.Property(j => j.MonthlyAmount).HasPrecision(18, 2);
+            job.Ignore(j => j.Start);
+            job.HasIndex(j => new { j.TenantId, j.Number }).IsUnique().HasDatabaseName("ux_jobs_tenant_id_number");
+            job.HasIndex(j => new { j.TenantId, j.QuoteId }).IsUnique().HasFilter("quote_id IS NOT NULL")
+                .HasDatabaseName(UniqueJobQuoteIndex);
+            job.HasOne<Organization>().WithMany().HasForeignKey(j => j.TenantId).OnDelete(DeleteBehavior.Restrict);
+            job.HasOne<Customer>().WithMany()
+                .HasForeignKey(j => new { j.TenantId, j.CustomerId })
+                .HasPrincipalKey(c => new { c.TenantId, c.Id })
+                .HasConstraintName(JobCustomerKey)
+                .OnDelete(DeleteBehavior.Restrict);
+            job.HasOne<Quote>().WithMany()
+                .HasForeignKey(j => new { j.TenantId, j.QuoteId })
+                .HasPrincipalKey(q => new { q.TenantId, q.Id })
+                .HasConstraintName(JobQuoteKey)
+                .OnDelete(DeleteBehavior.Restrict);
+            job.HasOne<User>().WithMany()
+                .HasForeignKey(j => new { j.TenantId, j.ResponsibleUserId })
+                .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                .HasConstraintName(JobResponsibleKey)
+                .OnDelete(DeleteBehavior.Restrict);
+            job.HasOne<User>().WithMany()
+                .HasForeignKey(j => new { j.TenantId, j.CreatedByUserId })
+                .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                .HasConstraintName("fk_jobs_users_created_by")
+                .OnDelete(DeleteBehavior.Restrict);
+            job.HasQueryFilter(j => j.TenantId == CurrentTenantId);
+        });
+
+        modelBuilder.Entity<RevenueLine>(line =>
+        {
+            line.ToTable("revenue_lines", table =>
+            {
+                table.HasCheckConstraint("ck_revenue_lines_state", "state IN ('Pending')");
+                table.HasCheckConstraint("ck_revenue_lines_amount", "amount > 0");
+                table.HasCheckConstraint("ck_revenue_lines_month", "month_number BETWEEN 1 AND 12");
+            });
+            line.HasKey(l => l.Id);
+            line.Property(l => l.Id).ValueGeneratedNever();
+            line.Property(l => l.Amount).HasPrecision(18, 2);
+            line.Property(l => l.State).HasConversion<string>().HasMaxLength(20);
+            line.Ignore(l => l.Month);
+            line.HasIndex(l => new { l.TenantId, l.JobId, l.Year, l.MonthNumber });
+            line.HasOne<Organization>().WithMany().HasForeignKey(l => l.TenantId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne<Job>().WithMany()
+                .HasForeignKey(l => new { l.TenantId, l.JobId })
+                .HasPrincipalKey(j => new { j.TenantId, j.Id })
+                .HasConstraintName("fk_revenue_lines_jobs")
+                .OnDelete(DeleteBehavior.Restrict);
+            line.HasQueryFilter(l => l.TenantId == CurrentTenantId);
+        });
     }
 
     internal const int PasswordHashMaxLength = 200;
@@ -179,4 +260,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
     internal const string UniqueCustomerNameIndex = "ux_customers_tenant_id_normalized_name";
     internal const string QuoteCustomerKey = "fk_quotes_customers";
     internal const string QuoteResponsibleKey = "fk_quotes_users_responsible";
+    internal const string UniqueJobQuoteIndex = "ux_jobs_tenant_id_quote_id";
+    internal const string JobCustomerKey = "fk_jobs_customers";
+    internal const string JobQuoteKey = "fk_jobs_quotes";
+    internal const string JobResponsibleKey = "fk_jobs_users_responsible";
 }

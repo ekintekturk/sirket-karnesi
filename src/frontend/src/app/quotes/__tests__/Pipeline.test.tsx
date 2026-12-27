@@ -309,4 +309,22 @@ describe('Pipeline', () => {
     await vi.waitFor(() => expect(body).toEqual({ responsibleUserId: 'u-ayse' }));
     expect(detail.quote.responsibleUserId).toBe('u-asli');
   });
+
+  it('shows the job number on a won quote (spec 0007, AC-1)', async () => {
+    server.use(
+      ...standard(
+        [
+          row({ state: 'Won', jobId: 'j-1', jobNumber: 'İŞ-0001' }),
+          row({ id: 'q-2', state: 'Won' }),
+        ],
+        0,
+        0,
+      ),
+    );
+    render(<Pipeline role="Owner" />);
+
+    const link = await screen.findByRole('link', { name: 'İŞ-0001' });
+    expect(link).toHaveAttribute('href', '#/isler/j-1');
+    expect(screen.getAllByRole('link', { name: /^İŞ-/ })).toHaveLength(1);
+  });
 });

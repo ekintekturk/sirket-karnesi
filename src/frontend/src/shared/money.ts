@@ -19,6 +19,16 @@ export function shortAmount(amount: number): string {
   return fullAmount(amount);
 }
 
+const kurus = new Intl.NumberFormat('tr-TR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** Spec 0007, R9: the full form, with kuruş where an amount has them ("₺33.333,34", "₺395.000"). */
+export function exactAmount(amount: number): string {
+  return Number.isInteger(amount) ? fullAmount(amount) : `₺${kurus.format(amount)}`;
+}
+
 /** "12.11.2026" (spec 0005, gap 7). */
 export function shortDate(iso: string): string {
   const [year, month, day] = iso.split('-');

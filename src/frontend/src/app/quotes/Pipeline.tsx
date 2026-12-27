@@ -11,6 +11,7 @@ import {
   listQuotes,
   listResponsibles,
 } from './pipelineApi';
+import type { Month } from '../jobs/allocation';
 import { QuoteDetail } from './QuoteDetail';
 
 const text = strings.quotes;
@@ -36,7 +37,7 @@ type Answered = { key: string; state: State };
 const initial: Filters = { state: 'open', period: 'all', responsible: '', page: 1 };
 
 /** Spec 0005, R5, R6: the pipeline as the signed-in user may see it. */
-export function Pipeline({ role }: { role: string }) {
+export function Pipeline({ role, current }: { role: string; current?: Month }) {
   const [filters, setFilters] = useState<Filters>(initial);
   const [answered, setAnswered] = useState<Answered | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
@@ -252,6 +253,14 @@ export function Pipeline({ role }: { role: string }) {
                       <span className={`badge badge-${row.state.toLowerCase()}`}>
                         {text.states[row.state] ?? row.state}
                       </span>
+                      {row.jobId && row.jobNumber && (
+                        <>
+                          {' '}
+                          <a className="job-link" href={`#/isler/${row.jobId}`}>
+                            {row.jobNumber}
+                          </a>
+                        </>
+                      )}
                     </td>
                     <td className="num">
                       {row.ageDays === null || row.ageDays === undefined
@@ -291,6 +300,7 @@ export function Pipeline({ role }: { role: string }) {
               id={selected}
               role={role}
               people={people}
+              thisMonth={current}
               onChanged={() => setAttempt((n) => n + 1)}
             />
           )}

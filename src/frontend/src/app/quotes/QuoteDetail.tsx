@@ -13,9 +13,16 @@ import {
   getQuote,
   sendQuote,
 } from './pipelineApi';
+import type { Month } from '../jobs/allocation';
+import { OpenJobDialog } from '../jobs/OpenJobDialog';
 import { ReviseDialog } from './ReviseDialog';
 
 const text = strings.quotes.detail;
+
+const browserMonth = (): Month => {
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+};
 
 /** The selected quote: revisions, customer card and the actions the user may take (R5, R6). */
 export function QuoteDetail({
@@ -23,11 +30,14 @@ export function QuoteDetail({
   role,
   people,
   onChanged,
+  thisMonth = browserMonth(),
 }: {
   id: string;
   role: string;
   people: Person[];
   onChanged: () => void;
+  /** The organization's current month, the job dialog's default start (spec 0007, R4). */
+  thisMonth?: Month;
 }) {
   const [answered, setAnswered] = useState<{ key: string; detail: Detail | null } | null>(null);
   // Tied to the quote it happened on, so the next selection starts clean (review 0005, L-4).
@@ -35,7 +45,7 @@ export function QuoteDetail({
   const [editing, setEditing] = useState(false);
   const [handTo, setHandTo] = useState('');
   const [version, setVersion] = useState(0);
-  const [acting, setActing] = useState<'revise' | 'close' | null>(null);
+  const [acting, setActing] = useState<'revise' | 'close' | 'job' | null>(null);
   const [sending, setSending] = useState(false);
   // Tied to the quote it happened on, as handOverFailed (spec 0006, R4).
   const [refused, setRefused] = useState<{ id: string; message: string } | null>(null);
@@ -57,12 +67,16 @@ export function QuoteDetail({
 
   const mayEdit = role === 'Owner' || role === 'Sales';
 
-  function finished(answer: ActionAnswer) {
+  function finished(answer: ActionAnswer, outcome?: string) {
     setActing(null);
     if (answer.kind === 'ok') {
       setRefused(null);
       setVersion((v) => v + 1);
       onChanged();
+      // Spec 0007, R1: the Owner's Kazanıldı goes on to the job dialog once the result is saved.
+      if (outcome === 'Won' && role === 'Owner') {
+        setActing('job');
+      }
       return;
     }
     setRefused({ id, message: answer.kind === 'conflict' ? text.conflict : text.actionFailed });
@@ -153,6 +167,18 @@ export function QuoteDetail({
         </div>
       )}
       {result && <p className="field-hint">{text.closedHint}</p>}
+      {quote.state === 'Won' && quote.jobId && quote.jobNumber && (
+        <p className="detail-job">
+          <a href={`#/isler/${quote.jobId}`}>{strings.jobs.jobOf(quote.jobNumber)}</a>
+        </p>
+      )}
+      {quote.state === 'Won' && !quote.jobId && role === 'Owner' && (
+        <div className="detail-actions">
+          <button type="button" className="primary" onClick={() => setActing('job')}>
+            {strings.jobs.openJob}
+          </button>
+        </div>
+      )}
       {mayAct && (
         <div className="detail-actions">
           <button type="button" className="primary" onClick={() => setActing('revise')}>
@@ -247,6 +273,25 @@ export function QuoteDetail({
       )}
       {acting === 'close' && (
         <CloseDialog detail={detail} onDone={finished} onClose={() => setActing(null)} />
+      )}
+      {acting === 'job' && (
+        <OpenJobDialog
+          source={{
+            kind: 'quote',
+            quoteId: quote.id,
+            number: quote.number,
+            revision: Number(quote.currentRevision),
+            amount: amountOf(quote.amount),
+            title: quote.title,
+            customerName: customer.name,
+          }}
+          current={thisMonth}
+          onClose={() => setActing(null)}
+          onOpened={(jobId) => {
+            setActing(null);
+            window.location.hash = `#/isler/${jobId}`;
+          }}
+        />
       )}
       {editing && (
         <Dialog title={strings.quotes.customer.editTitle} onClose={() => setEditing(false)}>
