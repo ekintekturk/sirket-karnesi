@@ -3,6 +3,8 @@ namespace SirketKarnesi.Domain.Jobs;
 public enum JobState
 {
     Active,
+    Completed,
+    Cancelled,
 }
 
 /// <summary>What the person opening a job chose (spec 0007, R1, R2, R4).</summary>
@@ -67,6 +69,9 @@ public sealed class Job
     public decimal ContractAmount { get; private set; }
 
     public JobState State { get; private set; }
+
+    /// <summary>Raised by every write to the job or one of its lines; an action names the one it saw (spec 0008, H-1).</summary>
+    public int Version { get; private set; }
 
     public int StartYear { get; private set; }
 
@@ -144,5 +149,56 @@ public sealed class Job
         var job = new Job(id, tenantId, number, draft, amount, createdByUserId, createdAt);
         var lines = draft.Template.Allocate(amount, draft.Start).Select(l => RevenueLine.Plan(tenantId, id, l)).ToList();
         return (job, lines);
+    }
+
+    /// <summary>R1, R6: nothing is collected on a cancelled job.</summary>
+    public bool CanCollect => State != JobState.Cancelled;
+
+    /// <summary>R4: a collection is undone on an active or completed job.</summary>
+    public bool CanUndo => State != JobState.Cancelled;
+
+    public bool CanComplete => State == JobState.Active;
+
+    public bool CanCancel => State != JobState.Cancelled;
+
+    /// <summary>A line of this job was written: the version the next action must name moves on.</summary>
+    public void Touch() => Version++;
+
+    /// <summary>R5, R7: an active job becomes completed; its pending lines stay collectable.</summary>
+    public void Complete()
+    {
+        if (!CanComplete)
+        {
+            throw new InvalidOperationException("Only an active job can be completed.");
+        }
+
+        State = JobState.Completed;
+        Touch();
+    }
+
+    /// <summary>R6, BR-9: the job and its pending lines are cancelled; collected lines stay.</summary>
+    public void Cancel(IEnumerable<RevenueLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (!CanCancel)
+        {
+            throw new InvalidOperationException("A cancelled job cannot be cancelled again.");
+        }
+
+        foreach (var line in lines)
+        {
+            if (line.JobId != Id)
+            {
+                throw new ArgumentException("A line of another job.", nameof(lines));
+            }
+
+            if (line.State == RevenueLineState.Pending)
+            {
+                line.Cancel();
+            }
+        }
+
+        State = JobState.Cancelled;
+        Touch();
     }
 }

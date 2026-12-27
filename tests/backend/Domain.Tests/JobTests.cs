@@ -74,4 +74,85 @@ public sealed class JobTests
     public void Opening_an_invalid_job_throws() =>
         Should.Throw<ArgumentException>(() => Job.Open(Guid.CreateVersion7(), Tenant, new JobNumber(1), Draft(title: ""),
             Current, Responsible, DateTimeOffset.UnixEpoch));
+
+    // Spec 0008: completing, cancelling, the version, and the sum after any sequence of actions.
+    private static (Job Job, List<RevenueLine> Lines) Opened(decimal amount = 100_000m, int installments = 3)
+    {
+        var (job, lines) = Job.Open(Guid.CreateVersion7(), Tenant, new JobNumber(1),
+            Draft(amount: amount, template: AllocationTemplate.Equal(installments)), Current, Responsible, DateTimeOffset.UnixEpoch);
+        return (job, lines.ToList());
+    }
+
+    [Fact]
+    public void Completing_keeps_lines_collectable_and_is_final()
+    {
+        var (job, _) = Opened();
+        job.Complete();
+        job.State.ShouldBe(JobState.Completed);
+        job.Version.ShouldBe(1);
+        job.CanCollect.ShouldBeTrue();
+        job.CanUndo.ShouldBeTrue();
+        Should.Throw<InvalidOperationException>(job.Complete);
+    }
+
+    [Fact]
+    public void Cancelling_cancels_pending_lines_and_keeps_collected_ones()
+    {
+        var (job, lines) = Opened();
+        lines[0].Collect(new DateOnly(2026, 12, 1), lines[0].Amount, null);
+        job.Complete();
+        job.Cancel(lines);
+        job.State.ShouldBe(JobState.Cancelled);
+        job.Version.ShouldBe(2);
+        lines[0].State.ShouldBe(RevenueLineState.Collected);
+        lines.Skip(1).ShouldAllBe(l => l.State == RevenueLineState.Cancelled);
+        job.CanCollect.ShouldBeFalse();
+        job.CanUndo.ShouldBeFalse();
+        Should.Throw<InvalidOperationException>(() => job.Cancel(lines));
+        Should.Throw<InvalidOperationException>(job.Complete);
+    }
+
+    [Fact]
+    public void A_line_of_another_job_is_not_cancelled_with_this_one()
+    {
+        var (job, _) = Opened();
+        var (_, others) = Opened();
+        Should.Throw<ArgumentException>(() => job.Cancel(others));
+    }
+
+    [Fact]
+    public void After_any_sequence_of_actions_the_lines_add_up_to_the_contract_amount()
+    {
+        var random = new Random(8008); // fixed seed (docs/testing.md)
+        var today = new DateOnly(2026, 12, 27);
+        for (var run = 0; run < 200; run++)
+        {
+            var amount = random.Next(18, 5_000_000);
+            var (job, lines) = Opened(amount, random.Next(2, 13));
+            for (var step = 0; step < 12; step++)
+            {
+                var pending = lines.Where(l => l.State == RevenueLineState.Pending).ToList();
+                var collected = lines.Where(l => l.State == RevenueLineState.Collected).ToList();
+                if (pending.Count > 0 && (collected.Count == 0 || random.Next(3) > 0))
+                {
+                    var line = pending[random.Next(pending.Count)];
+                    var cents = (long)(line.Amount * 100);
+                    var part = random.Next(2) == 0 ? line.Amount : Math.Max(1, random.NextInt64(1, cents + 1)) / 100m;
+                    if (line.Collect(today, part, null) is { } rest)
+                    {
+                        lines.Add(rest);
+                    }
+                }
+                else if (collected.Count > 0)
+                {
+                    collected[random.Next(collected.Count)].Undo();
+                }
+
+                lines.Sum(l => l.Amount).ShouldBe(job.ContractAmount);
+            }
+
+            job.Cancel(lines);
+            lines.Sum(l => l.Amount).ShouldBe(job.ContractAmount);
+        }
+    }
 }
