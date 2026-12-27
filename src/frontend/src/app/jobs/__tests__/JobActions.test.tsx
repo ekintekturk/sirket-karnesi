@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -141,8 +141,11 @@ describe('Undo, complete and cancel (spec 0008, R4–R6)', () => {
     expect(
       await screen.findByText('İş tamamlandı. Bekleyen satırlar tahsil edilmeye devam eder.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('complementary', { name: 'İş bilgisi' })).toHaveTextContent(
-      'TAMAMLANDI',
+    // The message comes at once; the refreshed job follows it.
+    await waitFor(() =>
+      expect(screen.getByRole('complementary', { name: 'İş bilgisi' })).toHaveTextContent(
+        'TAMAMLANDI',
+      ),
     );
     expect(screen.queryByRole('button', { name: 'İşi tamamla' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'İşi iptal et' })).toBeVisible();

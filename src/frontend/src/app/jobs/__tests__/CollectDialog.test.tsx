@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -106,6 +106,8 @@ describe('Collect dialog (spec 0008, R1–R3, AC-2, AC-10)', () => {
         'Tahsilat kaydedildi: Eylül 2026, ₺100.000 (27.12.2026). Kalan ₺120.000 aynı dönemde bekliyor.',
       ),
     ).toBeInTheDocument();
+    // The message comes at once; the refreshed plan follows it (the old one stays meanwhile).
+    await screen.findByRole('button', { name: 'Eylül 2026 ₺100.000 tahsilatını geri al' });
     const plan = screen.getByRole('table', { name: 'Gelir planı' });
     const rows = within(plan).getAllByRole('row');
     expect(rows[1]).toHaveTextContent('Eylül 2026₺100.000TAHSİL EDİLDİ20.12.2026EFTGeri al');
@@ -170,7 +172,7 @@ describe('Collect dialog (spec 0008, R1–R3, AC-2, AC-10)', () => {
 
     expect(await screen.findByText(words)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(reads).toBe(2);
+    await waitFor(() => expect(reads).toBe(2));
   });
 
   it('keeps the dialog open with the connection text when the save fails', async () => {
