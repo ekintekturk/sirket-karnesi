@@ -946,8 +946,27 @@ fieldset:disabled .primary {
 }
 
 .breadcrumb {
+  flex-grow: 0;
   font-size: 14px;
   margin-bottom: 8px;
+}
+
+/* The page's own nav: an inline link, not a menu row. */
+.breadcrumb a {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  color: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+.job-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
 }
 
 .job-head h1 {

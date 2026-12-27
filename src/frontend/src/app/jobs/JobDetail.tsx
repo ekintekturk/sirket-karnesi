@@ -169,7 +169,7 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
           <p className="field-hint">{text.overdueNote}</p>
         </section>
         <aside className="job-info" aria-label={text.info}>
-          <section className="panel">
+          <section className="job-card">
             <h2>{text.info}</h2>
             <dl>
               <dt>{text.stateLabel}</dt>
@@ -190,7 +190,7 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
               <dd>{text.quarterPlanned(exactAmount(Number(detail.quarterPlanned)))}</dd>
             </dl>
           </section>
-          <section className="panel">
+          <section className="job-card">
             <h2>{text.byMonth}</h2>
             {inQuarter.length === 0 ? (
               <p>{text.noLines}</p>
