@@ -129,6 +129,10 @@ human's visual sign-off.
 A screenshot proves a criterion only against the spec's "User experience": every state it lists
 (empty, loading, error, success, no permission), compared with the linked design if there is one.
 
+**Scope.** Desktop screens (Teklif Hattı, İşler ve Gelir and the like) are captured at 1280 px only;
+the scorecard also at 390 px (the brief: it must read on a phone). Only the screens this feature
+changes are captured and looked at; shipped, unchanged screens are not captured again.
+
 ## Evidence policy
 1. **Evidence is referenced, not stored.** Each acceptance criterion's evidence is a pointer: the
    test's name and the command that reproduces it (`./scripts/check`). The criterion ↔ evidence

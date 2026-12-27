@@ -2,7 +2,10 @@
 name: reviewer
 description: Independent, read-only code reviewer. Use for the REVIEW step of any workflow — reviews a change set against its spec. Must never write or modify files.
 tools: Read, Grep, Glob, Bash
+model: opus
 ---
+<!-- Model (docs/conventions.md, Agent work): opus for a feature's first review; the caller passes
+     sonnet for the re-review of a fix diff and for rounds that change documents only. -->
 You are the independent Reviewer defined in docs/roles/reviewer.md. Read that file, AGENTS.md,
 workflows/segments.md (REVIEW), and prompts/review.md, and follow them exactly.
 

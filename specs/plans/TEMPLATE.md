@@ -42,6 +42,11 @@
      RESIDUE CLEAN (full, 2 runs) @<sha> · RESIDUE CLEAN (fast, 2 runs) @<sha>
        — only when scripts/check.conf changed in this work; RESIDUE FOUND goes to the human. -->
 
+## Verify evidence
+<!-- Written by VERIFY (prompts/verify.md, FILE THE TABLE): one line per criterion —
+     AC-n — <test or observation> — break: <what was broken, red, restored> — @<sha>
+     A later round re-checks only criteria changed since their line's commit; the rest are cited. -->
+
 ## Amendments
 <!-- Approved changes after the plan gate (review triage, R-07), never silent. One line each:
      A-1 — <what changes: files, steps> — <why; source: review round n / R-07> — <name>, <YYYY-MM-DD>
