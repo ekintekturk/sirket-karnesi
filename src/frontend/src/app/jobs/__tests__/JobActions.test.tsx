@@ -124,6 +124,7 @@ describe('Undo, complete and cancel (spec 0008, R4–R6)', () => {
     expect(calls).toEqual(['undo l-2026-9 v3']);
     expect(await screen.findByText('Tahsilat geri alındı.')).toBeInTheDocument();
     expect(region).toHaveTextContent('Tahsilat geri alındı.');
+    expect(region).toHaveFocus();
     expect(
       await screen.findByRole('button', { name: 'Eylül 2026 ₺220.000 satırını tahsil et' }),
     ).toBeVisible();

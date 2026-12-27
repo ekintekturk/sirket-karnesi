@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { exactAmount, fullAmount, longDate } from '../../shared/money';
 import { strings } from '../../shared/strings.tr';
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
@@ -87,8 +87,17 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  const said = useRef<HTMLDivElement>(null);
   const key = `${id}#${attempt}`;
   const viewer = role === 'Viewer';
+
+  // After an action the button that opened it may be gone: focus goes to what happened (review 0008, L-3).
+  // This runs after the dialog's own clean-up, which puts focus back on the opener.
+  useEffect(() => {
+    if (message) {
+      said.current?.focus();
+    }
+  }, [message]);
 
   useEffect(() => {
     if (viewer) {
@@ -248,7 +257,7 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
       </div>
       {cancelled && <p className="notice notice-warn">{text.cancelledBanner}</p>}
       {/* Always rendered, only its text changes, so a screen reader announces it (review 0008, L-2). */}
-      <div role="status" className="status-region">
+      <div role="status" className="status-region" ref={said} tabIndex={-1}>
         {message && (
           <p className={`notice ${message.tone === 'warn' ? 'notice-warn' : 'notice-info'}`}>
             {message.text}
