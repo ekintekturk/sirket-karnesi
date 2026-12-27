@@ -72,6 +72,9 @@
 - T18 A refused `SaveChanges` inside our tenant transaction does not spoil it: EF Core saves under a savepoint and rolls back to it, so the same scope can still read (`PipelineStoreTests`) — clear the change tracker, then read the conflicting row; a raw command outside `SaveChanges` gets no savepoint — from spec 0005.
 - T19 Check a row's state only after taking its lock (`LockQuoteAsync`), never before: under read committed, a check made before the lock reads a state another action may have changed while you waited; and a lock alone does not refuse a stale action that is still allowed (a second revision), so compare the version the user saw too (`QuoteConcurrencyTests`) — from spec 0006.
 - T20 `Enum.TryParse` accepts numbers, surrounding spaces and comma lists (OR-ed into one value), even for an enum without `[Flags]`, and `Enum.IsDefined` then passes: match a name from the request exactly with `StringComparison.Ordinal` (`QuotePipelineEndpoints.TryName`, `Roles.TryParse`) — from spec 0006.
+- T21 PostgreSQL `lpad`/`rpad` cut a longer string to the given width (`lpad('10000', 4, '0')` is
+  `'1000'`), so a format check with a fixed width refuses the value that outgrows it: write
+  `lpad(x, greatest(4, length(x)), '0')` when the width may grow (spec 0007, review M-1).
 
 ## Enforced by tooling
 - Compiler: nullable reference types on, warnings as errors.

@@ -75,6 +75,9 @@ public sealed class JobSchemaTests(DatabaseFixture database)
         var badNumber = await Should.ThrowAsync<PostgresException>(() => database.AsRuntimeAsync(w.Tenant, c =>
             c.RunAsync(InsertJob, Guid.CreateVersion7(), w.Tenant, "İŞ-0001", 1, w.Customer, DBNull.Value, w.User)));
         badNumber.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation);
+        var shortNumber = await Should.ThrowAsync<PostgresException>(() => database.AsRuntimeAsync(w.Tenant, c =>
+            c.RunAsync(InsertJob, Guid.CreateVersion7(), w.Tenant, "JOB-1000", 10_000, w.Customer, DBNull.Value, w.User)));
+        shortNumber.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation);
 
         var job = Guid.CreateVersion7();
         var zero = await Should.ThrowAsync<PostgresException>(() => database.AsRuntimeAsync(w.Tenant, async c =>
@@ -85,6 +88,16 @@ public sealed class JobSchemaTests(DatabaseFixture database)
                 Guid.CreateVersion7(), w.Tenant, job);
         }));
         zero.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation);
+    }
+
+    [Fact]
+    public async Task The_job_number_grows_past_four_digits()
+    {
+        // BR-2: beyond 9999 the width grows; PostgreSQL's lpad would cut "10000" to "1000" (T21).
+        var w = await WorldAsync();
+        (await database.AsRuntimeAsync(w.Tenant, c =>
+            c.RunAsync(InsertJob, Guid.CreateVersion7(), w.Tenant, "JOB-10000", 10_000, w.Customer, DBNull.Value, w.User)))
+            .ShouldBe(1);
     }
 
     private async Task<(Guid Tenant, Guid User, Guid Customer, Guid Quote)> WorldAsync()

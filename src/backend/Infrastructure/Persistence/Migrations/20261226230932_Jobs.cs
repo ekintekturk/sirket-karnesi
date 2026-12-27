@@ -40,7 +40,7 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                     table.PrimaryKey("pk_jobs", x => x.id);
                     table.UniqueConstraint("ak_jobs_tenant_id_id", x => new { x.tenant_id, x.id });
                     table.CheckConstraint("ck_jobs_contract_amount", "contract_amount > 0 AND contract_amount <= 999999999999 AND contract_amount = trunc(contract_amount)");
-                    table.CheckConstraint("ck_jobs_number", "number = 'JOB-' || lpad(sequence::text, 4, '0')");
+                    table.CheckConstraint("ck_jobs_number", "number = 'JOB-' || lpad(sequence::text, greatest(4, length(sequence::text)), '0')");
                     table.CheckConstraint("ck_jobs_start_month", "start_month BETWEEN 1 AND 12");
                     table.CheckConstraint("ck_jobs_state", "state IN ('Active')");
                     table.CheckConstraint("ck_jobs_template", "template IN ('OneOff', 'EqualInstallments', 'MonthlyRecurring')");

@@ -187,7 +187,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
                 table.HasCheckConstraint("ck_jobs_contract_amount", "contract_amount > 0 AND contract_amount <= 999999999999 "
                     + "AND contract_amount = trunc(contract_amount)");
                 table.HasCheckConstraint("ck_jobs_start_month", "start_month BETWEEN 1 AND 12");
-                table.HasCheckConstraint("ck_jobs_number", "number = 'JOB-' || lpad(sequence::text, 4, '0')");
+                table.HasCheckConstraint("ck_jobs_number", "number = 'JOB-' || lpad(sequence::text, greatest(4, length(sequence::text)), '0')");
                 table.HasCheckConstraint("ck_jobs_template_fields",
                     "(template = 'EqualInstallments') = (installments IS NOT NULL) "
                     + "AND (template = 'MonthlyRecurring') = (monthly_amount IS NOT NULL AND end_year IS NOT NULL AND end_month IS NOT NULL) "

@@ -83,6 +83,13 @@ Canonical term = English (code, docs, specs). Turkish = UI and conversation.
 - **BR-8:** Job states: `ACTIVE → COMPLETED | CANCELLED`.
 - **BR-9:** Cancelling a Job cancels its PENDING Revenue lines (they leave the projection);
   COLLECTED lines remain unchanged.
+- **Allocation templates as built (spec 0007):** one-off (one line, the whole amount in the start
+  month); N equal installments, N from 2 to 60 (BR-12 below; an amount too small to give every
+  line more than ₺0 is refused, which only touches amounts under ₺18); monthly recurring with an
+  end month, at most 60 months, for Jobs without a Quote only (the contract amount is the monthly
+  amount × months, within the ₺999.999.999.999 limit). The start month is from 12 months back to
+  24 ahead of the current month in the tenant's time zone. The open-ended monthly template (BR-18)
+  and manual lines come later.
 
 **Revenue lines & collection**
 - **BR-10:** Revenue line states: `PENDING → COLLECTED`.

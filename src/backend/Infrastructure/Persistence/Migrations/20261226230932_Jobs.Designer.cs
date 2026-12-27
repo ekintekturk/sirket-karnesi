@@ -201,7 +201,7 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_jobs_contract_amount", "contract_amount > 0 AND contract_amount <= 999999999999 AND contract_amount = trunc(contract_amount)");
 
-                            t.HasCheckConstraint("ck_jobs_number", "number = 'JOB-' || lpad(sequence::text, 4, '0')");
+                            t.HasCheckConstraint("ck_jobs_number", "number = 'JOB-' || lpad(sequence::text, greatest(4, length(sequence::text)), '0')");
 
                             t.HasCheckConstraint("ck_jobs_start_month", "start_month BETWEEN 1 AND 12");
 

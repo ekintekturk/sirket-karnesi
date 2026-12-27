@@ -22,8 +22,9 @@ public sealed class AllocationTemplateTests
 
     [Fact]
     public void Rounding_is_half_away_from_zero() =>
-        AllocationTemplate.Equal(8).Allocate(1_000m, January).Select(l => l.Amount)
-            .ShouldBe([125m, 125m, 125m, 125m, 125m, 125m, 125m, 125m]);
+        // ₺1.001 / 8 = ₺125,125: the midpoint goes up to ₺125,13 (to even would be ₺125,12); the last takes ₺125,09.
+        AllocationTemplate.Equal(8).Allocate(1_001m, January).Select(l => l.Amount)
+            .ShouldBe([125.13m, 125.13m, 125.13m, 125.13m, 125.13m, 125.13m, 125.13m, 125.09m]);
 
     [Fact]
     public void Monthly_recurring_repeats_the_amount_to_the_end_month()

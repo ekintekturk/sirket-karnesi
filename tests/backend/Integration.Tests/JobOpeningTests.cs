@@ -107,6 +107,25 @@ public sealed class JobOpeningTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task The_start_month_window_follows_the_organization_time_zone()
+    {
+        // 21:30 UTC on 31 December 2026 is already January 2027 in Istanbul, still December in New York.
+        await using var api = new TestApi(database, s => s.AddSingleton<TimeProvider>(QuoteTests.Clock("2026-12-31T21:30:00Z")));
+        var istanbul = await PipelineWorld.CreateInZoneAsync(database, api, "Pencere İstanbul", "Europe/Istanbul", "owner:Owner");
+        var newYork = await PipelineWorld.CreateInZoneAsync(database, api, "Pencere New York", "America/New_York", "owner:Owner");
+
+        async Task<HttpStatusCode> StartDecember2025(PipelineOrg org)
+        {
+            var customer = await org["owner"].AddCustomerAsync("Kuzey Enerji");
+            return await org["owner"].OpenDirectAsync(customer.Id, org["owner"].UserId, 100_000m, JobActions.OneOff,
+                startYear: 2025, startMonth: 12).StatusAsync();
+        }
+
+        (await StartDecember2025(istanbul)).ShouldBe(HttpStatusCode.BadRequest, "13 months back from January 2027");
+        (await StartDecember2025(newYork)).ShouldBe(HttpStatusCode.Created, "12 months back from December 2026");
+    }
+
+    [Fact]
     public async Task Templates_make_the_lines_they_promise()
     {
         await using var api = new TestApi(database, s => s.AddSingleton<TimeProvider>(QuoteTests.Clock("2026-12-27T09:00:00Z")));

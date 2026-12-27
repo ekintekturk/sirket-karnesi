@@ -18,6 +18,13 @@ describe('Allocation preview (spec 0007, AC-6)', () => {
     expect(lines?.map((l) => l.month)).toEqual([jan2027, plus(jan2027, 1), plus(jan2027, 2)]);
   });
 
+  it('rounds a midpoint half away from zero (₺1.001 / 8)', () => {
+    const lines = allocate(1_001, jan2027, { kind: 'EqualInstallments', installments: 8 });
+    expect(lines?.map((l) => l.amount)).toEqual([
+      125.13, 125.13, 125.13, 125.13, 125.13, 125.13, 125.13, 125.09,
+    ]);
+  });
+
   it('refuses 1 and 61 installments and an amount too small to split', () => {
     expect(allocate(100_000, jan2027, { kind: 'EqualInstallments', installments: 1 })).toBeNull();
     expect(allocate(100_000, jan2027, { kind: 'EqualInstallments', installments: 61 })).toBeNull();
