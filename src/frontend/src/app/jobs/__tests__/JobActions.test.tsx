@@ -107,6 +107,9 @@ describe('Undo, complete and cancel (spec 0008, R4–R6)', () => {
     const calls = service(withCollected, jobDetail);
     const user = userEvent.setup();
     await show('Owner');
+    // The region is there, empty, before any action: only its text changes (review 0008, L-2).
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
 
     await user.click(
       screen.getByRole('button', { name: 'Eylül 2026 ₺220.000 tahsilatını geri al' }),
@@ -120,6 +123,7 @@ describe('Undo, complete and cancel (spec 0008, R4–R6)', () => {
 
     expect(calls).toEqual(['undo l-2026-9 v3']);
     expect(await screen.findByText('Tahsilat geri alındı.')).toBeInTheDocument();
+    expect(region).toHaveTextContent('Tahsilat geri alındı.');
     expect(
       await screen.findByRole('button', { name: 'Eylül 2026 ₺220.000 satırını tahsil et' }),
     ).toBeVisible();

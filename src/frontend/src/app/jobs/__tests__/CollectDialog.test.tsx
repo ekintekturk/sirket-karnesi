@@ -69,8 +69,12 @@ describe('Collect dialog (spec 0008, R1–R3, AC-2, AC-10)', () => {
     expect(dialog).toHaveTextContent('Eylül 2026 satırı · planlanan ₺220.000 · GECİKTİ');
     expect(within(dialog).getByLabelText('Tahsilat tarihi')).toHaveValue('27.12.2026');
     expect(within(dialog).getByLabelText('Tutar (₺)')).toHaveValue('220.000');
-    expect(await within(dialog).findByRole('status')).toHaveTextContent(
-      "₺220.000 TAHSİL EDİLDİ olur. Tahsilat Aralık 2026'ya sayılır.",
+    // The preview region is there before its text arrives, so it is announced (review 0008, L-2).
+    const preview = within(dialog).getByRole('status');
+    await waitFor(() =>
+      expect(preview).toHaveTextContent(
+        "₺220.000 TAHSİL EDİLDİ olur. Tahsilat Aralık 2026'ya sayılır.",
+      ),
     );
 
     await user.click(within(dialog).getByRole('button', { name: 'Tahsilatı kaydet' }));

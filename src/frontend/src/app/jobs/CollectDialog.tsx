@@ -230,18 +230,21 @@ export function CollectDialog({
             <textarea {...props} rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
           )}
         </Field>
-        <p role="status" className="notice notice-info" hidden={!current}>
-          {current && countsIn
-            ? Number(current.rest) > 0
-              ? dialog.partial(
-                  exactAmount(Number(current.collected)),
-                  exactAmount(Number(current.rest)),
-                  period,
-                  countsIn,
-                )
-              : dialog.full(exactAmount(Number(current.collected)), countsIn)
-            : ''}
-        </p>
+        {/* Always rendered, only its text changes, so a screen reader announces it (review 0008, L-2). */}
+        <div role="status" className="status-region">
+          {current && countsIn && (
+            <p className="notice notice-info">
+              {Number(current.rest) > 0
+                ? dialog.partial(
+                    exactAmount(Number(current.collected)),
+                    exactAmount(Number(current.rest)),
+                    period,
+                    countsIn,
+                  )
+                : dialog.full(exactAmount(Number(current.collected)), countsIn)}
+            </p>
+          )}
+        </div>
         {failed && (
           <p role="alert" className="notice notice-error">
             {text.refused.failed}

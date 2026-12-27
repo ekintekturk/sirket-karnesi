@@ -1107,8 +1107,13 @@ fieldset:disabled .primary {
   color: #b91c1c;
 }
 
-.job > .notice {
+.job > .notice,
+.job > .status-region > .notice {
   margin: 0 0 16px;
+}
+
+.status-region:focus {
+  outline: none;
 }
 
 .link-button {

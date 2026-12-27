@@ -247,13 +247,14 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
         )}
       </div>
       {cancelled && <p className="notice notice-warn">{text.cancelledBanner}</p>}
-      <p
-        role="status"
-        className={`notice ${message?.tone === 'warn' ? 'notice-warn' : 'notice-info'}`}
-        hidden={!message}
-      >
-        {message?.text ?? ''}
-      </p>
+      {/* Always rendered, only its text changes, so a screen reader announces it (review 0008, L-2). */}
+      <div role="status" className="status-region">
+        {message && (
+          <p className={`notice ${message.tone === 'warn' ? 'notice-warn' : 'notice-info'}`}>
+            {message.text}
+          </p>
+        )}
+      </div>
       <aside className="job-info" aria-label={text.info}>
         <section className="job-card">
           <h2>{text.info}</h2>
