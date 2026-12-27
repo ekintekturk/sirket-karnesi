@@ -68,6 +68,15 @@ boundaries that architecture tests can enforce.
   Revisions stay insert-only for `app_runtime`; the unique `(tenant_id, quote_id, revision_no)` is a
   third guard. The quarter figures count closed quotes by their closing day in the organization's
   time zone.
+- **Jobs and revenue plans** (spec 0007) bind no tenant from the request. Only the Owner opens a
+  job; Finance reads every job, Sales only its own (another's is "not found"), the Viewer none. A
+  job opened from a quote locks the quote, checks KAZANILDI and no job, and inserts the job and its
+  revenue lines in one transaction; the job holds a unique `quote_id` (ADR 0004), so a second
+  opening is 409 even at the same moment. Jobs and revenue lines are insert-only for `app_runtime`
+  in this spec; job numbers come from one counter row per tenant. Overdue lines are computed from
+  the month's end in the organization's time zone, never stored. The Jobs feature reads the quote it
+  needs through its own port, and the pipeline learns a won quote's job number from the Jobs
+  feature's query (`JobsOfQuotesQuery`), composed in the API.
 - **Authorization** is default-deny: a tenant request that names no roles (`[AllowedRoles]`) is
   refused, and an architecture test turns red for one.
 - A new table is covered without anyone remembering it: a test reads the database catalog and fails

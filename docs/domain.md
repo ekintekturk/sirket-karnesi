@@ -78,7 +78,8 @@ Canonical term = English (code, docs, specs). Turkish = UI and conversation.
 
 **Job**
 - **BR-7:** A WON Quote opens a Job; its contract amount = the latest revision's amount. A Job
-  may also be opened without a Quote (direct contract).
+  may also be opened without a Quote (direct contract). A Quote has at most one Job; the Job holds
+  the link (ADR 0004).
 - **BR-8:** Job states: `ACTIVE → COMPLETED | CANCELLED`.
 - **BR-9:** Cancelling a Job cancels its PENDING Revenue lines (they leave the projection);
   COLLECTED lines remain unchanged.
