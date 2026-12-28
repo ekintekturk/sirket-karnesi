@@ -1112,6 +1112,11 @@ fieldset:disabled .primary {
   margin: 0 0 16px;
 }
 
+/* An empty region stays rendered (L-2) but adds no gap to the form (review 0008 round 2, I-2). */
+.form > .status-region:empty {
+  margin-top: -16px;
+}
+
 .status-region:focus {
   outline: none;
 }
