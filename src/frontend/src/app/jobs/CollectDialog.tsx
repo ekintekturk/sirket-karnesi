@@ -42,7 +42,8 @@ export function isoDay(typed: string): string | null {
 export function plainAmount(typed: string): string | null {
   const trimmed = typed.trim();
   // A dot only groups thousands ("1.100.000"); "100.5" is no amount, never ₺1.005 (review 0008, L-1).
-  if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d+)?$/.test(trimmed)) {
+  // The first group of a grouped amount never starts with 0: "0.500" is no amount (round 2, I-3).
+  if (!/^(\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d+)?$/.test(trimmed)) {
     return null;
   }
   return trimmed.replace(/\./g, '').replace(',', '.');
