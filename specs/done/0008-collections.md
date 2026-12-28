@@ -166,8 +166,8 @@ always add up to its contract amount to the kuruş. Deliberately not done here: 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 (after approval only the status changed) |
+| Fix rounds | 3 |
+| Review findings: real / noise / deferred | review 10 / 2 / 1 · VERIFY 1 / 2 / 1 · plan check 13 / 3 / 0 |
+| Regressions introduced | 0 (the BUILD CI red was a test race, not a code fault) |
+| Bugs escaped to production | not yet in production |
