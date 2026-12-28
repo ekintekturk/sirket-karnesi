@@ -1,6 +1,6 @@
 # Spec 0008 — Collections
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0008-plan.md`
 - Self-critique: done — G1–G7 folded in, approved by Ekin Ilgın Tektürk, 2026-12-27
@@ -118,50 +118,50 @@ always add up to its contract amount to the kuruş. Deliberately not done here: 
   EventLog (who collected or undid what).
 
 ## Acceptance criteria
-- [ ] AC-1 — Owner and Finance collect a ₺33.333,34 line in full with a date and a note: the line
+- [x] AC-1 — Owner and Finance collect a ₺33.333,34 line in full with a date and a note: the line
   shows TAHSİL EDİLDİ, the date and the note; the totals row, the list's "Tahsil edilen"/"Kalan" and
   the header's overdue amount change by exactly that amount.
-- [ ] AC-2 — Partial: ₺10.000 of a ₺33.333,34 line gives a TAHSİL EDİLDİ ₺10.000 line and a
+- [x] AC-2 — Partial: ₺10.000 of a ₺33.333,34 line gives a TAHSİL EDİLDİ ₺10.000 line and a
   BEKLİYOR ₺23.333,34 line in the same month; amounts ₺0, negative, ₺33.333,35 and three decimals
   are refused; ₺0,01 and ₺33.333,33 accepted; after any sequence of collections the lines add up
   exactly to the contract amount.
-- [ ] AC-3 — Date: today and the first day of the month 12 months back accepted, tomorrow and the
+- [x] AC-3 — Date: today and the first day of the month 12 months back accepted, tomorrow and the
   last day of the month 13 months back refused, in the organization's time zone (tested for
   Europe/Istanbul and America/New_York at the same instant); a 3 January collection of a December
   line counts in January.
-- [ ] AC-4 — The same line collected twice, also two requests at the same moment, ends with one
+- [x] AC-4 — The same line collected twice, also two requests at the same moment, ends with one
   collection; the other is refused and writes nothing. The same holds for an undo and a collection
   of the same line, and for a complete and a cancel of the same job (G4). A collection and a cancel at the same moment
   leave either a collected line on an İPTAL job or an İPTAL line — never both, never a lost write.
-- [ ] AC-5 — Undo: the Owner undoes a collection; the line is BEKLİYOR (GECİKTİ when its month has
+- [x] AC-5 — Undo: the Owner undoes a collection; the line is BEKLİYOR (GECİKTİ when its month has
   ended) without date or note and the totals return; undo on an İPTAL job, by Finance, Sales or the
   Viewer is refused and writes nothing.
-- [ ] AC-6 — Complete: the Owner completes an AKTİF job; it shows TAMAMLANDI, its pending lines
+- [x] AC-6 — Complete: the Owner completes an AKTİF job; it shows TAMAMLANDI, its pending lines
   stay collectable and overdue; completing again or completing an İPTAL job is refused.
-- [ ] AC-7 — Cancel: the confirmation names the pending line count and amount; after it the job is
+- [x] AC-7 — Cancel: the confirmation names the pending line count and amount; after it the job is
   İPTAL, its pending lines İPTAL and out of overdue and remaining, its collected lines unchanged;
   collecting on it and cancelling it again are refused.
-- [ ] AC-8 — Access: Finance collects but gets "forbidden" for undo, complete and cancel; Sales and
+- [x] AC-8 — Access: Finance collects but gets "forbidden" for undo, complete and cancel; Sales and
   the Viewer get "forbidden" for every action (Sales "not found" on another's job); no, expired or
   altered sign-in gets "unauthorized" and writes nothing.
-- [ ] AC-9 — Tenant isolation: another organization's job and line ids give the same "not found"
+- [x] AC-9 — Tenant isolation: another organization's job and line ids give the same "not found"
   as unknown ids on every action; a line id of another job of the same organization in a job's
   address is "not found"; a split line belongs to the same organization and job; the tables keep
   row-level security for the application role.
-- [ ] AC-10 — The screens match the 0008 boards: the collect dialog with field errors and the
+- [x] AC-10 — The screens match the 0008 boards: the collect dialog with field errors and the
   partial preview, collected, partial and cancelled lines, TAMAMLANDI and İPTAL jobs, both
   confirmations, Finance's and Sales' views, the refusal messages; every dialog can be completed
   with the keyboard alone.
-- [ ] AC-11 — A job address that does not exist, or belongs to another organization or (for Sales)
+- [x] AC-11 — A job address that does not exist, or belongs to another organization or (for Sales)
   to another person, shows "İş bulunamadı" with the link back, never the connection error; the
   service answer is identical for all three (B-35).
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
