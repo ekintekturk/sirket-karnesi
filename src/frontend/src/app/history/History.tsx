@@ -144,6 +144,9 @@ export function History({
     if (!last || !answered) {
       return;
     }
+    // The page the cursor came from: if an action reloads the first page meanwhile, this answer no
+    // longer continues it and is dropped (review 0012, L-1).
+    const from = answered.key;
     setMore({ busy: true, failed: false });
     const answer = await readHistory(subject, id, last.id, new AbortController().signal);
     if (answer.kind !== 'ok') {
@@ -152,7 +155,7 @@ export function History({
     }
     setMore({ busy: false, failed: false });
     setAnswered((now) =>
-      now && now.state.kind === 'ready'
+      now && now.key === from && now.state.kind === 'ready'
         ? {
             ...now,
             state: {

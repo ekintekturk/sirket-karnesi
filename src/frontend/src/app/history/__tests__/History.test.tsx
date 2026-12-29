@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -227,6 +227,37 @@ describe('History (spec 0012)', () => {
     expect(await within(section).findByText(/Henüz kayıt yok\./)).toBeInTheDocument();
     expect(section).toHaveAttribute('aria-busy', 'false');
     expect(within(section).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('drops a next page that arrives after an action reloaded the first page', async () => {
+    const older = Array.from({ length: 50 }, (_, i) =>
+      entry(`e${51 - i}`, 'QuoteSent', { revision: 0, amount: 1 }),
+    );
+    const reloaded = [entry('e52', 'QuoteWon', { revision: 0, amount: 1 }), ...older.slice(0, 49)];
+    let release: () => void = () => {};
+    let firstPages = 0;
+    server.use(
+      http.get('*/api/quotes/:id/history', async ({ request }) => {
+        if (new URL(request.url).searchParams.get('before')) {
+          await new Promise<void>((resolve) => (release = resolve));
+          return HttpResponse.json(page([entry('e1', 'QuoteSent', { revision: 0, amount: 1 })]));
+        }
+        firstPages += 1;
+        return HttpResponse.json(firstPages === 1 ? page(older, true) : page(reloaded, true));
+      }),
+    );
+    const user = userEvent.setup();
+    const { rerender } = render(<History subject="quote" id="q-1" refresh={0} />);
+    await user.click(await screen.findByRole('button', { name: 'Daha fazla göster' }));
+
+    rerender(<History subject="quote" id="q-1" refresh={1} />);
+    expect(await screen.findByText(/Teklif kazanıldı/)).toBeInTheDocument();
+    release();
+
+    await waitFor(() => expect(firstPages).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getAllByRole('listitem')).toHaveLength(50);
+    expect(screen.getByRole('button', { name: 'Daha fazla göster' })).toBeEnabled();
   });
 
   it('reloads the first page when the page reports an action', async () => {
