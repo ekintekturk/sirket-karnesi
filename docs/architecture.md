@@ -77,6 +77,13 @@ boundaries that architecture tests can enforce.
   the month's end in the organization's time zone, never stored. The Jobs feature reads the quote it
   needs through its own port, and the pipeline learns a won quote's job number from the Jobs
   feature's query (`JobsOfQuotesQuery`), composed in the API.
+- **EventLog** (spec 0012): a handler that changes money or a state calls `IEventLog.Record` before
+  its save, with the values read before the domain method changes the entity; the entry is written
+  by the action's own `SaveChanges` in the request's tenant transaction, so both commit or neither
+  does. `event_entries` is insert-only for `app_runtime` (no UPDATE or DELETE grant) and refers to
+  its job, quote, line and user through composite tenant keys. A new action that changes money or a
+  state names its entry in its spec. Histories are read newest first by the time-ordered id, 50 at a
+  time; times leave the service already in the organization's zone, without an offset.
 - **Authorization** is default-deny: a tenant request that names no roles (`[AllowedRoles]`) is
   refused, and an architecture test turns red for one.
 - A new table is covered without anyone remembering it: a test reads the database catalog and fails

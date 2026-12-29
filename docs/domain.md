@@ -56,7 +56,7 @@ Canonical term = English (code, docs, specs). Turkish = UI and conversation.
 | Scorecard | Karne | Computed view: target vs actual, open pipeline, income − expense, overdue collections, forward projection. | Not an entity; no table. |
 | Public quote link | Public teklif bağlantısı | Unique, time-limited, tokenized URL where a Customer views and approves a Quote without logging in. | |
 | Period | Dönem | A calendar month `YYYY-MM` in the tenant's time zone. | Value object, never a raw string. |
-| EventLog | Olay kaydı | Append-only record of state transitions, revisions, target changes, approvals, security events. | |
+| EventLog | Olay kaydı | Append-only record of state transitions, revisions, target changes, approvals, security events. Spec 0012 records job opening, collection, undo, completion and cancellation, and quote sending, hand-over and closing — who, when and the values before and after — kept from `Organization.event_log_since` on; shown as "Geçmiş" on the job and quote details. | Revisions keep their own who/when (BR-5). |
 
 ## Business rules
 
