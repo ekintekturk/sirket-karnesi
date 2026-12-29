@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from 'react';
 import { fullAmount } from '../../shared/money';
 import { strings } from '../../shared/strings.tr';
-import { Dialog } from './Dialog';
-import { Field } from './Field';
+import { Dialog } from '../../shared/ui/Dialog';
+import { Field } from '../../shared/ui/Field';
 import { parseAmount, revisionErrors } from './fields';
 import { type ActionAnswer, type QuoteDetail, amountOf, reviseQuote } from './pipelineApi';
 

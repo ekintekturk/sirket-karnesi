@@ -8,7 +8,7 @@ using SirketKarnesi.Domain.QuotePipeline;
 namespace SirketKarnesi.Infrastructure.Persistence;
 
 /// <summary>
-/// Spec 0007, through the tenant-scoped context: row-level security and the query filters apply to
+/// Specs 0007 and 0008, through the tenant-scoped context: row-level security and the query filters apply to
 /// every statement, the counter's and the quote lock's included.
 /// </summary>
 internal sealed class JobStore(AppDbContext db, ITenantContext tenant) : IJobStore
@@ -91,11 +91,37 @@ internal sealed class JobStore(AppDbContext db, ITenantContext tenant) : IJobSto
         return new StoredJobPage(rows, total, activeTotal, activeCount);
     }
 
-    public async Task<IReadOnlyList<StoredLine>> PendingLinesAsync(Guid? responsibleUserId, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<StoredLine>> PlanLinesAsync(Guid? responsibleUserId, CancellationToken cancellationToken) =>
         await (from l in db.RevenueLines.AsNoTracking()
                join j in Visible(responsibleUserId) on l.JobId equals j.Id
-               where j.State == JobState.Active && l.State == RevenueLineState.Pending
-               select new StoredLine(l.Year, l.MonthNumber, l.Amount)).ToListAsync(cancellationToken);
+               where l.State == RevenueLineState.Pending || l.State == RevenueLineState.Collected
+               select new StoredLine(l.Year, l.MonthNumber, l.Amount, l.State)).ToListAsync(cancellationToken);
+
+    /// <summary><c>FOR UPDATE</c> waits for another action on this job, then reads its committed row (T19).</summary>
+    public Task<Job?> LockJobAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Jobs.FromSql($"SELECT * FROM jobs WHERE id = {id} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
+
+    public Task<RevenueLine?> LockLineAsync(Guid jobId, Guid lineId, CancellationToken cancellationToken) =>
+        db.RevenueLines.FromSql($"SELECT * FROM revenue_lines WHERE id = {lineId} AND job_id = {jobId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<RevenueLine>> LockLinesAsync(Guid jobId, CancellationToken cancellationToken) =>
+        await db.RevenueLines.FromSql($"SELECT * FROM revenue_lines WHERE job_id = {jobId} ORDER BY id FOR UPDATE")
+            .ToListAsync(cancellationToken);
+
+    public Task<RevenueLine?> GetLineAsync(Guid jobId, Guid lineId, CancellationToken cancellationToken) =>
+        db.RevenueLines.AsNoTracking().SingleOrDefaultAsync(l => l.Id == lineId && l.JobId == jobId, cancellationToken);
+
+    /// <summary>Tracked entities: only the changed columns are written, which the column grants allow.</summary>
+    public async Task SaveAsync(RevenueLine? added, CancellationToken cancellationToken)
+    {
+        if (added is not null)
+        {
+            db.RevenueLines.Add(added);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
 
     public async Task<StoredJobRow?> GetJobAsync(Guid id, CancellationToken cancellationToken) =>
         await Rows(db.Jobs.AsNoTracking().Where(j => j.Id == id)).SingleOrDefaultAsync(cancellationToken);
@@ -132,5 +158,7 @@ internal sealed class JobStore(AppDbContext db, ITenantContext tenant) : IJobSto
         from q in source.DefaultIfEmpty()
         orderby j.CreatedAt descending, j.Sequence descending
         select new StoredJobRow(j.Id, j.Number, j.Title, j.QuoteId, q == null ? null : q.Number, c.Id, c.Name, j.ContractAmount,
-            j.State, j.ResponsibleUserId, u.Name);
+            j.State, j.ResponsibleUserId, u.Name,
+            db.RevenueLines.Where(l => l.JobId == j.Id && l.State == RevenueLineState.Collected).Sum(l => (decimal?)l.Amount) ?? 0m,
+            db.RevenueLines.Where(l => l.JobId == j.Id && l.State == RevenueLineState.Pending).Sum(l => (decimal?)l.Amount) ?? 0m);
 }

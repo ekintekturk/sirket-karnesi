@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using SirketKarnesi.Application.Abstractions;
@@ -26,15 +27,34 @@ public sealed record JobPageResponse(
     IReadOnlyList<JobRowResponse> Rows, int TotalRows, int Page, int PageSize, decimal ActiveTotal, int ActiveCount,
     decimal PlannedThisMonth, decimal Overdue);
 
-/// <summary>Overdue is computed for today in the organization's time zone; days count from the month's last day.</summary>
-public sealed record RevenueLineResponse(int Year, int Month, decimal Amount, bool Overdue, int DaysLate);
+/// <summary>
+/// Overdue is computed for today in the organization's time zone; days count from the month's last day.
+/// State: Pending, Collected or Cancelled; CollectedOn as YYYY-MM-DD (spec 0008).
+/// </summary>
+public sealed record RevenueLineResponse(
+    Guid Id, int Year, int Month, decimal Amount, string State, bool Overdue, int DaysLate, string? CollectedOn, string? Note);
 
 public sealed record JobSourceResponse(Guid QuoteId, string Number, int Revision, decimal Amount);
 
+/// <summary>
+/// Version: what every action on the job names (spec 0008); pending count and amount: what a cancel cancels;
+/// today and the earliest collection date in the organization's time zone, as YYYY-MM-DD (R2).
+/// </summary>
 public sealed record JobDetailResponse(
     JobRowResponse Job, JobSourceResponse? Source, int StartYear, int StartMonth, string Template, int? Installments,
     decimal? MonthlyAmount, int? EndYear, int? EndMonth, IReadOnlyList<RevenueLineResponse> Lines, decimal Overdue,
-    int QuarterYear, int Quarter, decimal QuarterPlanned);
+    int QuarterYear, int Quarter, decimal QuarterPlanned, int Version, int PendingCount, decimal PendingAmount, string Today,
+    string EarliestCollection);
+
+/// <summary>Date as YYYY-MM-DD; amount as a culture-invariant string ("10000.50"); the job version the caller saw.</summary>
+public sealed record CollectRequest(string Date, string Amount, string? Note, int Version);
+
+public sealed record JobVersionRequest(int Version);
+
+public sealed record JobChangedResponse(int Version);
+
+/// <summary>CountsIn: the month the collection counts in (BR-14).</summary>
+public sealed record CollectionPreviewResponse(decimal Collected, decimal Rest, int CountsInYear, int CountsInMonth);
 
 /// <summary>
 /// Spec 0007. Nothing here names an organization: the tenant comes from the verified token only, and
@@ -57,6 +77,71 @@ internal static class JobEndpoints
         jobs.MapGet("/{id:guid}", GetAsync).WithName("GetJob").ProducesProblem(StatusCodes.Status404NotFound);
         jobs.MapPost("", OpenAsync).WithName("OpenJob")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Spec 0008. A refusal (409) carries its code: line_collected, job_cancelled or state_changed.
+        var actions = jobs.MapGroup("").ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        actions.MapPost("/{id:guid}/lines/{lineId:guid}/collection", CollectAsync).WithName("CollectLine")
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+        actions.MapGet("/{id:guid}/lines/{lineId:guid}/collection/preview", PreviewAsync).WithName("PreviewCollection")
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+        actions.MapDelete("/{id:guid}/lines/{lineId:guid}/collection", UndoAsync).WithName("UndoCollection");
+        actions.MapPost("/{id:guid}/complete", CompleteAsync).WithName("CompleteJob");
+        actions.MapPost("/{id:guid}/cancel", CancelAsync).WithName("CancelJob");
+    }
+
+    private static async Task<Results<Ok<JobChangedResponse>, ProblemHttpResult>> CollectAsync(
+        IDispatcher dispatcher, Guid id, Guid lineId, CollectRequest body, CancellationToken cancellationToken)
+    {
+        if (!TryDate(body.Date, out var date) || !TryAmount(body.Amount, out var amount))
+        {
+            return Problem(new Error("validation", "date: YYYY-MM-DD; amount: digits with an optional '.' and decimals"));
+        }
+
+        return Changed(await dispatcher.SendAsync(
+            new CollectLineCommand(id, lineId, date, amount, body.Note, body.Version), cancellationToken));
+    }
+
+    private static async Task<Results<Ok<CollectionPreviewResponse>, ProblemHttpResult>> PreviewAsync(
+        IDispatcher dispatcher, Guid id, Guid lineId, [FromQuery] string? date, [FromQuery] string? amount,
+        CancellationToken cancellationToken)
+    {
+        if (!TryDate(date, out var day) || !TryAmount(amount, out var value))
+        {
+            return Problem(new Error("validation", "date: YYYY-MM-DD; amount: digits with an optional '.' and decimals"));
+        }
+
+        var result = await dispatcher.SendAsync(new PreviewCollectionQuery(id, lineId, day, value), cancellationToken);
+        return result.IsSuccess
+            ? TypedResults.Ok(new CollectionPreviewResponse(result.Value.Collected, result.Value.Rest, result.Value.CountsInYear,
+                result.Value.CountsInMonth))
+            : Problem(result.Error!);
+    }
+
+    private static async Task<Results<Ok<JobChangedResponse>, ProblemHttpResult>> UndoAsync(
+        IDispatcher dispatcher, Guid id, Guid lineId, [FromQuery] int version, CancellationToken cancellationToken) =>
+        Changed(await dispatcher.SendAsync(new UndoCollectionCommand(id, lineId, version), cancellationToken));
+
+    private static async Task<Results<Ok<JobChangedResponse>, ProblemHttpResult>> CompleteAsync(
+        IDispatcher dispatcher, Guid id, JobVersionRequest body, CancellationToken cancellationToken) =>
+        Changed(await dispatcher.SendAsync(new CompleteJobCommand(id, body.Version), cancellationToken));
+
+    private static async Task<Results<Ok<JobChangedResponse>, ProblemHttpResult>> CancelAsync(
+        IDispatcher dispatcher, Guid id, JobVersionRequest body, CancellationToken cancellationToken) =>
+        Changed(await dispatcher.SendAsync(new CancelJobCommand(id, body.Version), cancellationToken));
+
+    private static Results<Ok<JobChangedResponse>, ProblemHttpResult> Changed(Result<JobChanged> result) =>
+        result.IsSuccess ? TypedResults.Ok(new JobChangedResponse(result.Value.Version)) : Problem(result.Error!);
+
+    private static bool TryDate(string? text, out DateOnly date) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+
+    /// <summary>Plain digits and an optional point (trap T4: never the server's culture); the limits are the domain's.</summary>
+    private static bool TryAmount(string? text, out decimal amount)
+    {
+        amount = 0m;
+        return text is { Length: > 0 and <= 20 }
+            && text.All(c => char.IsAsciiDigit(c) || c == '.')
+            && decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount);
     }
 
     /// <summary>R1: 409 when the quote already has a job.</summary>
@@ -116,8 +201,11 @@ internal static class JobEndpoints
         return TypedResults.Ok(new JobDetailResponse(Row(d.Job),
             d.Source is { } s ? new JobSourceResponse(s.QuoteId, s.Number, s.Revision, s.Amount) : null,
             d.StartYear, d.StartMonth, d.Template.ToString(), d.Installments, d.MonthlyAmount, d.EndYear, d.EndMonth,
-            d.Lines.Select(l => new RevenueLineResponse(l.Year, l.Month, l.Amount, l.Overdue, l.DaysLate)).ToList(),
-            d.Overdue, d.QuarterYear, d.Quarter, d.QuarterPlanned));
+            d.Lines.Select(l => new RevenueLineResponse(l.Id, l.Year, l.Month, l.Amount, l.State.ToString(), l.Overdue, l.DaysLate,
+                l.CollectedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), l.Note)).ToList(),
+            d.Overdue, d.QuarterYear, d.Quarter, d.QuarterPlanned, d.Version, d.PendingCount, d.PendingAmount,
+            d.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            d.EarliestCollection.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
     }
 
     /// <summary>The exact name only (trap T20).</summary>
@@ -149,13 +237,18 @@ internal static class JobEndpoints
     private static JobRowResponse Row(JobRow r) => new(r.Id, r.Number, r.Title, r.QuoteId, r.QuoteNumber, r.CustomerId,
         r.CustomerName, r.ContractAmount, r.State.ToString(), r.Collected, r.Remaining, r.ResponsibleUserId, r.ResponsibleName);
 
+    private static readonly string[] Refusals = ["line_collected", "job_cancelled", "state_changed"];
+
+    /// <summary>A refusal of spec 0008 carries its code, so the screen can say which (plan 0008, L-2).</summary>
     private static ProblemHttpResult Problem(Error error) => TypedResults.Problem(
         statusCode: error.Code switch
         {
             "forbidden" => StatusCodes.Status403Forbidden,
             "validation" => StatusCodes.Status400BadRequest,
             "conflict" => StatusCodes.Status409Conflict,
+            _ when Refusals.Contains(error.Code) => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status404NotFound,
         },
-        detail: error.Code == "validation" ? error.Message : null);
+        detail: error.Code == "validation" ? error.Message : null,
+        extensions: Refusals.Contains(error.Code) ? new Dictionary<string, object?> { ["code"] = error.Code } : null);
 }

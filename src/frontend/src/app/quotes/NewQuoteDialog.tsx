@@ -3,8 +3,8 @@ import { api } from '../../shared/api/client';
 import { strings } from '../../shared/strings.tr';
 import { CustomerForm } from './CustomerForm';
 import { CustomerPicker } from './CustomerPicker';
-import { Dialog } from './Dialog';
-import { Field } from './Field';
+import { Dialog } from '../../shared/ui/Dialog';
+import { Field } from '../../shared/ui/Field';
 import { parseAmount, quoteErrors } from './fields';
 import type { CustomerCard, Person } from './pipelineApi';
 

@@ -4,7 +4,7 @@ import { fullAmount, shortDate } from '../../shared/money';
 import { strings } from '../../shared/strings.tr';
 import { CloseDialog } from './CloseDialog';
 import { CustomerForm } from './CustomerForm';
-import { Dialog } from './Dialog';
+import { Dialog } from '../../shared/ui/Dialog';
 import {
   type ActionAnswer,
   type Person,

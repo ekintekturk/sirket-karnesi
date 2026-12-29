@@ -28,12 +28,24 @@ export const jobPage = (rows: object[], over: Record<string, unknown> = {}) => (
   ...over,
 });
 
-const line = (year: number, month: number, amount: number, daysLate = 0) => ({
+/** Spec 0007 line; spec 0008 adds its id, state, collection date and note. */
+export const line = (
+  year: number,
+  month: number,
+  amount: number,
+  daysLate = 0,
+  over: Record<string, unknown> = {},
+) => ({
+  id: `l-${year}-${month}`,
   year,
   month,
   amount,
+  state: 'Pending',
   overdue: daysLate > 0,
   daysLate,
+  collectedOn: null as string | null,
+  note: null as string | null,
+  ...over,
 });
 
 export const jobDetail = {
@@ -57,6 +69,11 @@ export const jobDetail = {
   quarterYear: 2026,
   quarter: 4,
   quarterPlanned: 660_000,
+  version: 3,
+  pendingCount: 5,
+  pendingAmount: 1_100_000,
+  today: '2026-12-27',
+  earliestCollection: '2025-12-01',
 };
 
 export const directDetail = {

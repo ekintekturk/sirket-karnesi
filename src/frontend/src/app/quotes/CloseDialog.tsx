@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { strings } from '../../shared/strings.tr';
-import { Dialog } from './Dialog';
+import { Dialog } from '../../shared/ui/Dialog';
 import { type ActionAnswer, type QuoteDetail, closeQuote } from './pipelineApi';
 
 const text = strings.quotes.closing;

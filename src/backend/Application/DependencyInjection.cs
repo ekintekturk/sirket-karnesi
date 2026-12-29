@@ -64,6 +64,11 @@ public static class DependencyInjection
         services.AddScoped<IRequestHandler<ListJobsQuery, JobPage>, ListJobsHandler>();
         services.AddScoped<IRequestHandler<GetJobQuery, JobDetail>, GetJobHandler>();
         services.AddScoped<IRequestHandler<JobsOfQuotesQuery, IReadOnlyList<JobLink>>, JobsOfQuotesHandler>();
+        services.AddScoped<IRequestHandler<CollectLineCommand, JobChanged>, CollectLineHandler>();
+        services.AddScoped<IRequestHandler<PreviewCollectionQuery, CollectionPreview>, PreviewCollectionHandler>();
+        services.AddScoped<IRequestHandler<UndoCollectionCommand, JobChanged>, UndoCollectionHandler>();
+        services.AddScoped<IRequestHandler<CompleteJobCommand, JobChanged>, CompleteJobHandler>();
+        services.AddScoped<IRequestHandler<CancelJobCommand, JobChanged>, CancelJobHandler>();
     }
 
     /// <summary>Commands that name their own tenant. Registered by the Cli only, never by a web host.</summary>

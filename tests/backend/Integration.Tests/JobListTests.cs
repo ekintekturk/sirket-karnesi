@@ -80,4 +80,37 @@ public sealed class JobListTests(DatabaseFixture database)
     }
 
     private sealed record RevenueLine(bool Overdue, int DaysLate);
+
+    [Fact]
+    public async Task Header_figures_follow_line_and_job_states()
+    {
+        // Spec 0008, R8, G3, plan M-3: active total counts AKTİF jobs; this month's planned keeps collected lines and
+        // leaves out cancelled ones; overdue counts pending lines of ended months on active and completed jobs.
+        var clock = QuoteTests.Clock("2026-12-27T09:00:00Z");
+        await using var api = new TestApi(database, s => s.AddSingleton<TimeProvider>(clock));
+        var org = await PipelineWorld.CreateAsync(database, api, "Başlık Durumları", "owner:Owner");
+        var owner = org["owner"];
+
+        var (active, a) = await CollectionTests.JobAsync(owner, 90_000m, 3, 2026, 11); // Nov, Dec, Jan × ₺30.000
+        await owner.CollectAsync(active.Id, a.Lines[1].Id, a.Version, "30000").ChangedAsync();
+        var (completed, b) = await CollectionTests.JobAsync(owner, 50_000m, 2, 2026, 9); // Sep, Oct × ₺25.000
+        await owner.CompleteAsync(completed.Id, b.Version).ChangedAsync();
+        var (cancelled, c) = await CollectionTests.JobAsync(owner, 40_000m, 2, 2026, 11); // Nov, Dec × ₺20.000
+        var version = await owner.CollectAsync(cancelled.Id, c.Lines[0].Id, c.Version, "20000").ChangedAsync();
+        await owner.CancelJobAsync(cancelled.Id, version).ChangedAsync();
+
+        var page = await owner.JobsAsync();
+        page.ShouldSatisfyAllConditions(
+            p => (p.ActiveTotal, p.ActiveCount).ShouldBe((90_000m, 1)),
+            p => p.PlannedThisMonth.ShouldBe(30_000m, "A's collected December line; C's cancelled December line is out"),
+            p => p.Overdue.ShouldBe(80_000m, "A's November and B's September and October"));
+        page.Rows.Select(r => (r.Id, r.State, r.Collected, r.Remaining)).OrderBy(r => r.Id).ShouldBe(new[]
+        {
+            (active.Id, "Active", 30_000m, 60_000m),
+            (completed.Id, "Completed", 0m, 50_000m),
+            (cancelled.Id, "Cancelled", 20_000m, 0m),
+        }.OrderBy(r => r.Id));
+        (await owner.JobAsync(cancelled.Id)).QuarterPlanned.ShouldBe(20_000m, "the cancelled December line is out of Q4");
+    }
 }
+

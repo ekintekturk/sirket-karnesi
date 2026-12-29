@@ -1,6 +1,7 @@
 /** Every text the user sees. Turkish only (docs/domain.md). */
 export const strings = {
   brand: { first: 'ŞİRKET', second: 'KARNESİ' },
+  ui: { cancel: 'Vazgeç', working: 'Kaydediliyor…' },
   version: 'Şirket Karnesi v0.1',
   menu: {
     label: 'Ana menü',
@@ -249,7 +250,10 @@ export const strings = {
       responsible: 'Sorumlu',
     },
     withoutQuote: 'teklifsiz',
-    states: { Active: 'AKTİF' } as Record<string, string>,
+    states: { Active: 'AKTİF', Completed: 'TAMAMLANDI', Cancelled: 'İPTAL' } as Record<
+      string,
+      string
+    >,
     previous: 'Önceki',
     next: 'Sonraki',
     pageOf: (page: number, pages: number) => `Sayfa ${page} / ${pages}`,
@@ -282,7 +286,82 @@ export const strings = {
       totals: (collected: string, overdue: string, remaining: string) =>
         `Tahsil edilen ${collected} · geciken ${overdue} · kalan ${remaining}`,
       overdueNote:
-        'Dönemi biten ve tahsil edilmemiş satır GECİKTİ görünür; gün sayısı dönemin bitişinden itibaren, kurumun saat dilimine göre. Tahsilat kaydı sonraki sürümde.',
+        'Dönemi biten ve tahsil edilmemiş satır GECİKTİ görünür; gün sayısı dönemin bitişinden itibaren, kurumun saat dilimine göre. Tahsilat, tarihinin düştüğü aya sayılır; satır kendi dönemini korur. Kısmi tahsilatın kalanı aynı dönemde yeni bir satırdır.',
+      note: 'Not',
+      actions: 'İşlem',
+      collected: 'TAHSİL EDİLDİ',
+      cancelled: 'İPTAL',
+      collect: 'Tahsil et',
+      undo: 'Geri al',
+      collectLabel: (period: string, amount: string) => `${period} ${amount} satırını tahsil et`,
+      undoLabel: (period: string, amount: string) => `${period} ${amount} tahsilatını geri al`,
+      complete: 'İşi tamamla',
+      cancelJob: 'İşi iptal et',
+      lineCollected: (amount: string) => `${amount} · tahsil edildi`,
+      lineCancelled: (amount: string) => `${amount} · iptal`,
+      notFound: {
+        title: 'İş bulunamadı',
+        text: 'Bu iş yok ya da görme yetkiniz yok.',
+      },
+      cancelledBanner:
+        'Bu iş iptal edildi. Bekleyen satırlar iptal edildi; tahsil edilenler değişmedi. Tahsilat kaydedilemez.',
+      done: {
+        collected: 'Tahsilat kaydedildi.',
+        partial: (period: string, amount: string, date: string, rest: string) =>
+          `Tahsilat kaydedildi: ${period}, ${amount} (${date}). Kalan ${rest} aynı dönemde bekliyor.`,
+        undone: 'Tahsilat geri alındı.',
+        completed: 'İş tamamlandı. Bekleyen satırlar tahsil edilmeye devam eder.',
+        cancelled: 'İş iptal edildi.',
+      },
+      refused: {
+        line_collected: 'Bu satır zaten tahsil edilmiş; plan güncellendi.',
+        job_cancelled: 'Bu iş iptal edilmiş; tahsilat kaydedilemez.',
+        state_changed: 'İşin durumu değişti; sayfa yenilendi.',
+        failed: 'İşlem kaydedilemedi. Bağlantınızı kontrol edip yeniden deneyin.',
+      } as Record<string, string>,
+      undoConfirm: {
+        title: 'Tahsilatı geri al?',
+        text: 'Tahsilat silinir; satır yeniden bekleyen olur (dönemi bittiyse GECİKTİ). Tarih ve not temizlenir. Bölünmüş satırlar birleştirilmez.',
+        confirm: 'Tahsilatı geri al',
+      },
+      completeConfirm: {
+        title: 'İşi tamamla?',
+        text: (count: number, amount: string) =>
+          `İş TAMAMLANDI olur. Bekleyen ${count} satır (${amount}) tahsil edilmeye devam eder ve gecikmede görünmeye devam eder. Tamamlanan iş yeniden AKTİF yapılamaz.`,
+        confirm: 'İşi tamamla',
+      },
+      cancelConfirm: {
+        title: 'İşi iptal et?',
+        text: (count: number, amount: string, collected: string) =>
+          `${count === 0 ? '0 satır, ₺0 iptal edilir.' : `${count} bekleyen satır, ${amount} iptal edilir; gecikmeden, kalandan ve projeksiyondan çıkar.`} Tahsil edilen ${collected} değişmez. İptal geri alınamaz; iptal edilen işte tahsilat kaydedilemez.`,
+        confirm: 'İşi iptal et',
+      },
+      collectDialog: {
+        title: 'Tahsilat kaydet',
+        subtitle: (period: string, amount: string, state: string) =>
+          `${period} satırı · planlanan ${amount} · ${state}`,
+        date: 'Tahsilat tarihi',
+        dateHint: (earliest: string) => `En erken ${earliest}, en geç bugün.`,
+        amount: 'Tutar (₺)',
+        amountHint: 'Satır tutarına eşitse tam tahsilat.',
+        note: 'Not (isteğe bağlı)',
+        noteHint: 'En fazla 500 karakter.',
+        /** countsIn carries its suffix: "Aralık 2026'ya" (countsInto). */
+        partial: (collected: string, rest: string, period: string, countsIn: string) =>
+          `${collected} TAHSİL EDİLDİ olur, kalan ${rest} ${period} döneminde BEKLİYOR satır olarak kalır. Tahsilat ${countsIn} sayılır.`,
+        full: (collected: string, countsIn: string) =>
+          `${collected} TAHSİL EDİLDİ olur. Tahsilat ${countsIn} sayılır.`,
+        save: 'Tahsilatı kaydet',
+        errors: {
+          dateFormat: 'Tarihi GG.AA.YYYY biçiminde yazın.',
+          future: 'Tahsilat tarihi bugünden sonra olamaz.',
+          early: (earliest: string) => `Tahsilat tarihi en erken ${earliest} olabilir.`,
+          positive: 'Tutar 0’dan büyük olmalı.',
+          decimals: 'Tutar en fazla 2 ondalık basamak olabilir.',
+          overLine: (amount: string) => `Tutar satır tutarını (${amount}) aşamaz.`,
+          note: 'Not en fazla 500 karakter olabilir.',
+        },
+      },
       info: 'İş bilgisi',
       stateLabel: 'Durum',
       contract: 'Sözleşme tutarı',

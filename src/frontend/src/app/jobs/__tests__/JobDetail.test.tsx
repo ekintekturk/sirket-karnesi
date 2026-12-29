@@ -38,9 +38,9 @@ describe('Job detail (spec 0007, R5, R7, AC-8)', () => {
       within(plan)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Dönem', 'Planlanan', 'Durum', 'Tahsilat tarihi']);
-    expect(rows[1]).toHaveTextContent('Eylül 2026₺220.000GECİKTİ · 88 gün—');
-    expect(rows[4]).toHaveTextContent('Aralık 2026₺220.000BEKLİYOR—');
+    ).toEqual(['Dönem', 'Planlanan', 'Durum', 'Tahsilat tarihi', 'Not', 'İşlem']);
+    expect(rows[1]).toHaveTextContent('Eylül 2026₺220.000GECİKTİ · 88 gün——Tahsil et');
+    expect(rows[4]).toHaveTextContent('Aralık 2026₺220.000BEKLİYOR——Tahsil et');
     expect(rows[6]).toHaveTextContent('Tahsil edilen ₺0 · geciken ₺660.000 · kalan ₺1.100.000');
   });
 
@@ -78,7 +78,8 @@ describe('Job detail (spec 0007, R5, R7, AC-8)', () => {
     server.use(
       http.get('*/api/jobs/:id', () => {
         calls += 1;
-        return calls === 1 ? new HttpResponse(null, { status: 404 }) : HttpResponse.json(jobDetail);
+        // Spec 0008, R11: a 404 is the not-found state now; the error state is for a failure.
+        return calls === 1 ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(jobDetail);
       }),
     );
     render(<JobDetail id="j-1" role="Sales" />);
@@ -92,5 +93,19 @@ describe('Job detail (spec 0007, R5, R7, AC-8)', () => {
     expect(
       await screen.findByRole('heading', { name: 'Liman Otomasyon Projesi' }),
     ).toBeInTheDocument();
+  });
+
+  it('says the job was not found, with the way back, when the address answers 404 (spec 0008, AC-11)', async () => {
+    server.use(http.get('*/api/jobs/:id', () => new HttpResponse(null, { status: 404 })));
+    render(<JobDetail id="j-9" role="Sales" />);
+
+    const panel = await screen.findByRole('region', { name: 'İş bulunamadı' });
+    expect(panel).toHaveTextContent('Bu iş yok ya da görme yetkiniz yok.');
+    expect(within(panel).getByRole('link', { name: 'İşler ve Gelir’e dön' })).toHaveAttribute(
+      'href',
+      '#/isler',
+    );
+    expect(screen.queryByRole('button', { name: 'Yeniden dene' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/sunucuya bağlanamıyoruz/)).not.toBeInTheDocument();
   });
 });

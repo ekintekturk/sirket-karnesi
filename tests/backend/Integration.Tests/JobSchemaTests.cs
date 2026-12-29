@@ -60,7 +60,10 @@ public sealed class JobSchemaTests(DatabaseFixture database)
 
         foreach (var statement in new[]
         {
-            "UPDATE jobs SET title = 'x'", "DELETE FROM jobs", "UPDATE revenue_lines SET amount = 1", "DELETE FROM revenue_lines",
+            // Plan 0008 (approved): a split writes a line's amount, so the amount statement gave way to the
+            // reference columns; no DELETE check is removed.
+            "UPDATE jobs SET title = 'x'", "UPDATE jobs SET tenant_id = id", "DELETE FROM jobs",
+            "UPDATE revenue_lines SET job_id = id", "UPDATE revenue_lines SET tenant_id = id", "DELETE FROM revenue_lines",
         })
         {
             var refused = await Should.ThrowAsync<PostgresException>(() => database.AsRuntimeAsync(w.Tenant, c => c.RunAsync(statement)));
@@ -98,6 +101,45 @@ public sealed class JobSchemaTests(DatabaseFixture database)
         (await database.AsRuntimeAsync(w.Tenant, c =>
             c.RunAsync(InsertJob, Guid.CreateVersion7(), w.Tenant, "JOB-10000", 10_000, w.Customer, DBNull.Value, w.User)))
             .ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_application_may_update_only_the_columns_a_collection_needs()
+    {
+        // Spec 0008, plan: column grants — the exact list, so a wider grant is a red test.
+        var granted = await database.AdminQueryAsync(
+            """
+            SELECT table_name || '.' || column_name FROM information_schema.column_privileges
+            WHERE grantee = 'app_runtime' AND privilege_type = 'UPDATE' AND table_name IN ('jobs', 'revenue_lines')
+            ORDER BY 1
+            """);
+        granted.ShouldBe(["jobs.state", "jobs.version", "revenue_lines.amount", "revenue_lines.collected_on",
+            "revenue_lines.note", "revenue_lines.state"]);
+    }
+
+    [Fact]
+    public async Task A_collected_line_has_its_date_and_only_it_a_note()
+    {
+        var w = await WorldAsync();
+        var job = Guid.CreateVersion7();
+        await database.AsRuntimeAsync(w.Tenant, c => c.RunAsync(InsertJob, job, w.Tenant, "JOB-0001", 1, w.Customer, DBNull.Value, w.User));
+        foreach (var values in new[]
+        {
+            "'Collected', NULL, NULL", "'Pending', DATE '2026-12-01', NULL", "'Pending', NULL, 'not'", "'Done', NULL, NULL",
+        })
+        {
+            var refused = await Should.ThrowAsync<PostgresException>(() => database.AsRuntimeAsync(w.Tenant, c => c.RunAsync(
+                $"INSERT INTO revenue_lines (id, tenant_id, job_id, year, month_number, amount, state, collected_on, note) VALUES ($1, $2, $3, 2026, 12, 1000, {values})",
+                Guid.CreateVersion7(), w.Tenant, job)));
+            refused.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation, values);
+        }
+
+        (await database.AsRuntimeAsync(w.Tenant, c => c.RunAsync(
+            "INSERT INTO revenue_lines (id, tenant_id, job_id, year, month_number, amount, state, collected_on, note) VALUES ($1, $2, $3, 2026, 12, 1000, 'Collected', DATE '2026-12-01', 'Havale')",
+            Guid.CreateVersion7(), w.Tenant, job))).ShouldBe(1);
+        var badState = await Should.ThrowAsync<PostgresException>(() => database.AsRuntimeAsync(w.Tenant, c =>
+            c.RunAsync("UPDATE jobs SET state = 'Paused'")));
+        badState.SqlState.ShouldBe(PostgresErrorCodes.CheckViolation);
     }
 
     private async Task<(Guid Tenant, Guid User, Guid Customer, Guid Quote)> WorldAsync()
