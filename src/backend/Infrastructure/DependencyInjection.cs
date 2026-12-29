@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.History;
 using SirketKarnesi.Application.Identity;
 using SirketKarnesi.Application.Jobs;
 using SirketKarnesi.Application.QuotePipeline;
@@ -38,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IPipelineStore, PipelineStore>();
         services.AddScoped<IJobStore, JobStore>();
         services.AddScoped<IEventLog, EventLog>();
+        services.AddScoped<IHistoryStore, HistoryStore>();
         services.AddSingleton<ISignInLookup, SignInLookup>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(new AuthSettings(configuration));

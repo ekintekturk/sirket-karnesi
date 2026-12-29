@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.History;
 using SirketKarnesi.Application.Jobs;
 using SirketKarnesi.Domain.Common;
 using SirketKarnesi.Domain.Jobs;
@@ -56,6 +57,19 @@ public sealed record JobChangedResponse(int Version);
 /// <summary>CountsIn: the month the collection counts in (BR-14).</summary>
 public sealed record CollectionPreviewResponse(decimal Collected, decimal Rest, int CountsInYear, int CountsInMonth);
 
+/// <summary>Spec 0012, R2: the values of an entry; amounts as decimals, a date as YYYY-MM-DD, users by current name.</summary>
+public sealed record HistoryValuesResponse(
+    int? LineYear, int? LineMonth, decimal? Amount, decimal? Collected, decimal? Rest, string? Date, string? Note, int? Count,
+    decimal? StillCollected, string? PreviousState, int? Revision, string? Reason, string? Template, int? Installments,
+    decimal? MonthlyAmount, int? StartYear, int? StartMonth, int? EndYear, int? EndMonth, string? QuoteNumber, string? FromName,
+    string? ToName);
+
+/// <summary>At: the organization's wall-clock time as YYYY-MM-DDTHH:mm, with no offset (AC-9).</summary>
+public sealed record HistoryEntryResponse(Guid Id, string At, string Kind, string ActorName, HistoryValuesResponse Values);
+
+/// <summary>Since: the day the record starts (R5); newest first, 50 at a time; the next page is asked with ?before=the last id.</summary>
+public sealed record HistoryResponse(string Since, IReadOnlyList<HistoryEntryResponse> Entries, bool HasMore);
+
 /// <summary>
 /// Spec 0007. Nothing here names an organization: the tenant comes from the verified token only, and
 /// another organization's id is answered exactly like an id that does not exist (404).
@@ -75,6 +89,7 @@ internal static class JobEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized).ProducesProblem(StatusCodes.Status403Forbidden);
         jobs.MapGet("", ListAsync).WithName("ListJobs").ProducesProblem(StatusCodes.Status400BadRequest);
         jobs.MapGet("/{id:guid}", GetAsync).WithName("GetJob").ProducesProblem(StatusCodes.Status404NotFound);
+        jobs.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetJobHistory").ProducesProblem(StatusCodes.Status404NotFound);
         jobs.MapPost("", OpenAsync).WithName("OpenJob")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -128,6 +143,28 @@ internal static class JobEndpoints
     private static async Task<Results<Ok<JobChangedResponse>, ProblemHttpResult>> CancelAsync(
         IDispatcher dispatcher, Guid id, JobVersionRequest body, CancellationToken cancellationToken) =>
         Changed(await dispatcher.SendAsync(new CancelJobCommand(id, body.Version), cancellationToken));
+
+    private static async Task<Results<Ok<HistoryResponse>, ProblemHttpResult>> HistoryAsync(
+        IDispatcher dispatcher, Guid id, [FromQuery] Guid? before, CancellationToken cancellationToken) =>
+        History(await dispatcher.SendAsync(new JobHistoryQuery(id, before), cancellationToken), Problem);
+
+    /// <summary>Spec 0012: one shape for the job's and the quote's history.</summary>
+    internal static Results<Ok<HistoryResponse>, ProblemHttpResult> History(Result<HistoryPage> result,
+        Func<Error, ProblemHttpResult> problem)
+    {
+        if (!result.IsSuccess)
+        {
+            return problem(result.Error!);
+        }
+
+        var page = result.Value;
+        return TypedResults.Ok(new HistoryResponse(page.Since, [.. page.Entries.Select(e => new HistoryEntryResponse(e.Id, e.At,
+            e.Kind.ToString(), e.ActorName, new HistoryValuesResponse(e.Values.LineYear, e.Values.LineMonth, e.Values.Amount,
+                e.Values.Collected, e.Values.Rest, e.Values.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), e.Values.Note,
+                e.Values.Count, e.Values.StillCollected, e.Values.PreviousState, e.Values.Revision, e.Values.Reason?.ToString(),
+                e.Values.Template?.ToString(), e.Values.Installments, e.Values.MonthlyAmount, e.Values.StartYear, e.Values.StartMonth,
+                e.Values.EndYear, e.Values.EndMonth, e.Values.QuoteNumber, e.FromName, e.ToName)))], page.HasMore));
+    }
 
     private static Results<Ok<JobChangedResponse>, ProblemHttpResult> Changed(Result<JobChanged> result) =>
         result.IsSuccess ? TypedResults.Ok(new JobChangedResponse(result.Value.Version)) : Problem(result.Error!);

@@ -92,6 +92,20 @@ internal static class JobActions
         return (await response.Content.ReadFromJsonAsync<JobChangedResponse>(Token))!.Version;
     }
 
+    // Spec 0012: the history of a job or a quote.
+    public static Task<HttpResponseMessage> JobHistoryAsync(this PipelineMember member, Guid jobId, Guid? before = null) =>
+        member.Client.GetAsync($"/api/jobs/{jobId}/history{(before is { } b ? $"?before={b}" : "")}", Token);
+
+    public static Task<HttpResponseMessage> QuoteHistoryAsync(this PipelineMember member, Guid quoteId, Guid? before = null) =>
+        member.Client.GetAsync($"/api/quotes/{quoteId}/history{(before is { } b ? $"?before={b}" : "")}", Token);
+
+    public static async Task<HistoryResponse> HistoryAsync(this Task<HttpResponseMessage> sending)
+    {
+        using var response = await sending;
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Token));
+        return (await response.Content.ReadFromJsonAsync<HistoryResponse>(Token))!;
+    }
+
     /// <summary>The status and, for a refusal, its code (plan 0008, L-2).</summary>
     public static async Task<(HttpStatusCode Status, string? Code)> RefusalAsync(this Task<HttpResponseMessage> sending)
     {

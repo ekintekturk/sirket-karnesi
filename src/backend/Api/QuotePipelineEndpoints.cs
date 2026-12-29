@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.History;
 using SirketKarnesi.Application.Jobs;
 using SirketKarnesi.Application.QuotePipeline;
 using SirketKarnesi.Domain.Common;
@@ -73,6 +74,7 @@ internal static class QuotePipelineEndpoints
         quotes.MapGet("", ListQuotesAsync).WithName("ListQuotes").ProducesProblem(StatusCodes.Status400BadRequest);
         quotes.MapGet("/responsibles", ListResponsiblesAsync).WithName("ListResponsibles");
         quotes.MapGet("/{id:guid}", GetQuoteAsync).WithName("GetQuote").ProducesProblem(StatusCodes.Status404NotFound);
+        quotes.MapGet("/{id:guid}/history", HistoryAsync).WithName("GetQuoteHistory").ProducesProblem(StatusCodes.Status404NotFound);
         quotes.MapPost("", OpenQuoteAsync).WithName("OpenQuote")
             .ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
         quotes.MapPut("/{id:guid}/responsible", HandOverAsync).WithName("HandOverQuote")
@@ -286,6 +288,11 @@ internal static class QuotePipelineEndpoints
     private static QuoteRowResponse Row(QuoteRow row, IReadOnlyDictionary<Guid, JobLink> jobs) => new(row.Id, row.Number, row.Title,
         row.CurrentRevision, row.CustomerId, row.CustomerName, row.Amount, row.State.ToString(), row.AgeDays, row.ResponsibleUserId,
         row.ResponsibleName, jobs.GetValueOrDefault(row.Id)?.JobId, jobs.GetValueOrDefault(row.Id)?.Number);
+
+    /// <summary>Spec 0012: the quote's history, in the job history's shape.</summary>
+    private static async Task<Results<Ok<HistoryResponse>, ProblemHttpResult>> HistoryAsync(
+        IDispatcher dispatcher, Guid id, [FromQuery] Guid? before, CancellationToken cancellationToken) =>
+        JobEndpoints.History(await dispatcher.SendAsync(new QuoteHistoryQuery(id, before), cancellationToken), Problem);
 
     private static ProblemHttpResult Problem(Error error) => TypedResults.Problem(
         statusCode: error.Code switch

@@ -65,8 +65,10 @@ public sealed class EventLogTests(DatabaseFixture database)
             new EventValues { Count = 3, Amount = 90_000m },
             new EventValues { PreviousState = "Completed", Count = 3, Amount = 90_000m, StillCollected = 10_000m },
         ]);
-        (await database.AdminQueryAsync("SELECT DISTINCT at::text FROM event_entries WHERE job_id = $1", job.Id))
-            .ShouldBe(["2026-12-27 09:00:00+00"]);
+        // The test clock runs on from its instant: the entries carry the request's time, to the minute here.
+        (await database.AdminQueryAsync(
+            "SELECT DISTINCT to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') FROM event_entries WHERE job_id = $1", job.Id))
+            .ShouldBe(["2026-12-27 09:00"]);
     }
 
     [Fact]
