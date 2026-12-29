@@ -71,8 +71,8 @@ shipped specs stay immutable.
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 (after approval only the status changed) |
+| Fix rounds | 1 |
+| Review findings: real / noise / deferred | review 2 / 1 / 0 · VERIFY 0 / 2 / 0 · plan check 8 / 0 / 1 |
+| Regressions introduced | 0 (the 3 red selftest scenarios in BUILD were fixture order, fixed before the first push) |
+| Bugs escaped to production | not yet in production |
