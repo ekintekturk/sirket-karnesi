@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Application.History;
 using SirketKarnesi.Application.Identity;
 using SirketKarnesi.Application.Jobs;
 using SirketKarnesi.Application.Pipeline;
@@ -34,6 +35,10 @@ public static class DependencyInjection
         services.AddScoped<IRequestHandler<GetScorecardQuery, Scorecard.Scorecard>, GetScorecardHandler>();
         AddQuotePipeline(services);
         AddJobs(services);
+
+        // Spec 0012: the history of a job and of a quote.
+        services.AddScoped<IRequestHandler<JobHistoryQuery, HistoryPage>, JobHistoryHandler>();
+        services.AddScoped<IRequestHandler<QuoteHistoryQuery, HistoryPage>, QuoteHistoryHandler>();
         return services;
     }
 
