@@ -1,3 +1,15 @@
+import { http, HttpResponse } from 'msw';
+
+/**
+ * Spec 0012 (plan A-2): a detail page now asks for its history. Every test server that renders a
+ * detail gets these empty answers, so its own handlers and queries stay as they were.
+ */
+export const emptyHistory = { since: '2026-12-29', entries: [], hasMore: false };
+export const noHistory = [
+  http.get('*/api/jobs/:id/history', () => HttpResponse.json(emptyHistory)),
+  http.get('*/api/quotes/:id/history', () => HttpResponse.json(emptyHistory)),
+];
+
 /** Spec 0007: answers of the jobs service, as the tests need them. */
 export const jobRow = (over: Record<string, unknown> = {}) => ({
   id: 'j-1',

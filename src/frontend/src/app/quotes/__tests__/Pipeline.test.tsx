@@ -5,8 +5,9 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Pipeline } from '../Pipeline';
 import { detail, pageOf, row, standard } from './world';
+import { noHistory } from '../../jobs/__tests__/world';
 
-const server = setupServer();
+const server = setupServer(...noHistory);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   server.resetHandlers();

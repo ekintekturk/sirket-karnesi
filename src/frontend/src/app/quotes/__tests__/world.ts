@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import { noHistory } from '../../jobs/__tests__/world';
 
 export const people = [
   { id: 'u-ayse', name: 'Ayşe Yılmaz', role: 'Owner' },
@@ -39,6 +40,7 @@ export const detail = {
 
 /** The service with one quote and the responsible list. */
 export const standard = (rows: object[] = [row()], openTotal = 395000, openCount = 1) => [
+  ...noHistory,
   http.get('*/api/quotes', () => HttpResponse.json(pageOf(rows, openTotal, openCount))),
   http.get('*/api/quotes/responsibles', () => HttpResponse.json(people)),
   http.get('*/api/quotes/:id', () => HttpResponse.json(detail)),

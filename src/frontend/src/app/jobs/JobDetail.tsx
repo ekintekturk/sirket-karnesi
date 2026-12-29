@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { NotFound } from '../../shared/ui/NotFound';
 import { type BadgeTone, StateBadge } from '../../shared/ui/StateBadge';
 import { periodLabel } from '../Scorecard';
+import { History } from '../history/History';
 import { CollectDialog } from './CollectDialog';
 import {
   type ActionAnswer,
@@ -378,6 +379,7 @@ export function JobDetail({ id, role }: { id: string; role: string }) {
         </div>
         <p className="field-hint">{text.overdueNote}</p>
       </section>
+      {(owner || role === 'Finance') && <History subject="job" id={job.id} refresh={attempt} />}
 
       {open?.kind === 'collect' && (
         <CollectDialog

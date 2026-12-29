@@ -4,9 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { JobDetail } from '../JobDetail';
-import { directDetail, jobDetail } from './world';
+import { directDetail, jobDetail, noHistory } from './world';
 
-const server = setupServer();
+const server = setupServer(...noHistory);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

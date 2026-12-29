@@ -4,9 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { JobDetail } from '../JobDetail';
-import { jobDetail, jobRow, line } from './world';
+import { jobDetail, jobRow, line, noHistory } from './world';
 
-const server = setupServer();
+const server = setupServer(...noHistory);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -251,5 +251,43 @@ describe('Undo, complete and cancel (spec 0008, R4–R6)', () => {
     }
     await user.keyboard('{Enter}');
     expect(screen.getByRole('dialog', { name: 'İşi tamamla?' })).toBeVisible();
+  });
+});
+
+describe('History on the job (spec 0012, AC-1, AC-7)', () => {
+  it('shows the history to the Owner and Finance, not to Sales', async () => {
+    for (const [role, shown] of [
+      ['Owner', true],
+      ['Finance', true],
+      ['Sales', false],
+    ] as const) {
+      service(withCollected, withCollected);
+      const { unmount } = render(<JobDetail id="j-1" role={role} />);
+      await screen.findByRole('table', { name: 'Gelir planı' });
+      expect(screen.queryByRole('region', { name: 'Geçmiş' }) !== null).toBe(shown);
+      unmount();
+    }
+  });
+
+  it('reloads the history after an action, so its entry shows at the top', async () => {
+    let asked = 0;
+    service(withCollected, jobDetail);
+    server.use(
+      http.get('*/api/jobs/:id/history', () => {
+        asked += 1;
+        return HttpResponse.json({ since: '2026-12-29', entries: [], hasMore: false });
+      }),
+    );
+    const user = userEvent.setup();
+    await show('Owner');
+    await waitFor(() => expect(asked).toBe(1));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Eylül 2026 ₺220.000 tahsilatını geri al' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Tahsilatı geri al?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Tahsilatı geri al' }));
+
+    await waitFor(() => expect(asked).toBe(2));
   });
 });

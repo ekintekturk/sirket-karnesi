@@ -6,8 +6,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { QuoteDetail } from '../../quotes/QuoteDetail';
 import { detail, people, row } from '../../quotes/__tests__/world';
 import { OpenJobDialog, type JobSource } from '../OpenJobDialog';
+import { noHistory } from './world';
 
-const server = setupServer();
+const server = setupServer(...noHistory);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

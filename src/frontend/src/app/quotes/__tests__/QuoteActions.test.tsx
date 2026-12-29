@@ -1,12 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { QuoteDetail } from '../QuoteDetail';
 import { detail, people, row } from './world';
+import { noHistory } from '../../jobs/__tests__/world';
 
-const server = setupServer();
+const server = setupServer(...noHistory);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -140,5 +141,40 @@ describe('Quote actions (spec 0006)', () => {
     );
     expect(changed).not.toHaveBeenCalled();
     expect(within(screen.getByRole('complementary')).getByText('TASLAK')).toBeInTheDocument();
+  });
+});
+
+describe('History on the quote (spec 0012, AC-2, AC-7)', () => {
+  it('shows the history to the Owner and Sales, not to Finance', async () => {
+    for (const [role, shown] of [
+      ['Owner', true],
+      ['Sales', true],
+      ['Finance', false],
+    ] as const) {
+      show(withState('Sent'), role);
+      await screen.findByText('GÖNDERİLDİ');
+      expect(screen.queryByRole('region', { name: 'Geçmiş' }) !== null).toBe(shown);
+      cleanup();
+    }
+  });
+
+  it('reloads the history after sending and after a hand-over', async () => {
+    let asked = 0;
+    server.use(
+      http.get('*/api/quotes/:id/history', () => {
+        asked += 1;
+        return HttpResponse.json({ since: '2026-12-29', entries: [], hasMore: false });
+      }),
+      http.post('*/api/quotes/:id/send', () => HttpResponse.json({ version: 5 })),
+      http.put('*/api/quotes/:id/responsible', () => new HttpResponse(null, { status: 204 })),
+    );
+    const user = userEvent.setup();
+    show(withState('Draft'));
+    await user.click(await screen.findByRole('button', { name: 'Gönder' }));
+    await vi.waitFor(() => expect(asked).toBe(2));
+
+    await user.selectOptions(await screen.findByLabelText('Sorumluyu değiştir'), 'Ayşe Yılmaz');
+    await user.click(screen.getByRole('button', { name: 'Devret' }));
+    await vi.waitFor(() => expect(asked).toBe(3));
   });
 });

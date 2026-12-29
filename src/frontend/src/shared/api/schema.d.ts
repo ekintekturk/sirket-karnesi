@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quotes/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetQuoteHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quotes/{id}/responsible": {
         parameters: {
             query?: never;
@@ -284,6 +300,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetJobHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -418,6 +450,57 @@ export interface components {
         HandOverRequest: {
             /** Format: uuid */
             responsibleUserId: string;
+        };
+        HistoryEntryResponse: {
+            /** Format: uuid */
+            id: string;
+            at: string;
+            kind: string;
+            actorName: string;
+            values: components["schemas"]["HistoryValuesResponse"];
+        };
+        HistoryResponse: {
+            since: string;
+            entries: components["schemas"]["HistoryEntryResponse"][];
+            hasMore: boolean;
+        };
+        HistoryValuesResponse: {
+            /** Format: int32 */
+            lineYear: null | number | string;
+            /** Format: int32 */
+            lineMonth: null | number | string;
+            /** Format: double */
+            amount: null | number | string;
+            /** Format: double */
+            collected: null | number | string;
+            /** Format: double */
+            rest: null | number | string;
+            date: null | string;
+            note: null | string;
+            /** Format: int32 */
+            count: null | number | string;
+            /** Format: double */
+            stillCollected: null | number | string;
+            previousState: null | string;
+            /** Format: int32 */
+            revision: null | number | string;
+            reason: null | string;
+            template: null | string;
+            /** Format: int32 */
+            installments: null | number | string;
+            /** Format: double */
+            monthlyAmount: null | number | string;
+            /** Format: int32 */
+            startYear: null | number | string;
+            /** Format: int32 */
+            startMonth: null | number | string;
+            /** Format: int32 */
+            endYear: null | number | string;
+            /** Format: int32 */
+            endMonth: null | number | string;
+            quoteNumber: null | string;
+            fromName: null | string;
+            toName: null | string;
         };
         JobChangedResponse: {
             /** Format: int32 */
@@ -1356,6 +1439,57 @@ export interface operations {
             };
         };
     };
+    GetQuoteHistory: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     HandOverQuote: {
         parameters: {
             query?: never;
@@ -1757,6 +1891,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobDetailResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetJobHistory: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryResponse"];
                 };
             };
             /** @description Unauthorized */

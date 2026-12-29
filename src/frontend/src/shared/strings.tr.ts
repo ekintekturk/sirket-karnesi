@@ -434,6 +434,35 @@ export const strings = {
     openJob: 'İş aç',
     jobOf: (number: string) => `İş: ${number}`,
   },
+  /** Spec 0012: the "Geçmiş" section of a job and a quote (User experience, entry texts). */
+  history: {
+    title: 'Geçmiş',
+    loading: 'Geçmiş yükleniyor…',
+    failed: 'Geçmiş yüklenemedi.',
+    retry: 'Yeniden dene',
+    more: 'Daha fazla göster',
+    empty: 'Henüz kayıt yok.',
+    since: (day: string) =>
+      `Geçmiş ${day} tarihinden itibaren tutulur; öncesindeki işlemler burada görünmez.`,
+    jobOpened: (amount: string, template: string, start: string) =>
+      `İş açıldı — ${amount}, ${template}, başlangıç ${start}`,
+    fromQuote: (number: string) => ` — ${number} teklifinden`,
+    collected: (period: string, amount: string, date: string) =>
+      `Tahsilat — ${period} satırı: ${amount} tahsil edildi (${date})`,
+    rest: (amount: string) => `; kalan ${amount} aynı dönemde bekliyor`,
+    undone: (period: string, amount: string, date: string) =>
+      `Tahsilat geri alındı — ${period} satırı: ${amount} (${date}) silindi`,
+    completed: (count: number, amount: string) =>
+      `İş tamamlandı — bekleyen ${count} satır (${amount}) tahsil edilmeye devam eder`,
+    cancelled: (count: number, amount: string, kept: string) =>
+      `İş iptal edildi — ${count} satır (${amount}) iptal edildi; tahsil edilen ${kept} değişmedi`,
+    sent: (revision: number, amount: string) => `Teklif gönderildi — R${revision}, ${amount}`,
+    handedOver: (from: string, to: string) => `Teklif devredildi — ${from} → ${to}`,
+    won: (revision: number, amount: string) => `Teklif kazanıldı — R${revision}, ${amount}`,
+    lost: (revision: number, amount: string, reason: string) =>
+      `Teklif kaybedildi — R${revision}, ${amount}, neden: ${reason}`,
+    abandoned: (revision: number, amount: string) => `Teklif bırakıldı — R${revision}, ${amount}`,
+  },
   roles: {
     Owner: 'Sahip',
     Sales: 'Satış',

@@ -16,6 +16,7 @@ import {
 import type { Month } from '../jobs/allocation';
 import { OpenJobDialog } from '../jobs/OpenJobDialog';
 import { ReviseDialog } from './ReviseDialog';
+import { History } from '../history/History';
 
 const text = strings.quotes.detail;
 
@@ -49,6 +50,8 @@ export function QuoteDetail({
   const [sending, setSending] = useState(false);
   // Tied to the quote it happened on, as handOverFailed (spec 0006, R4).
   const [refused, setRefused] = useState<{ id: string; message: string } | null>(null);
+  // Spec 0012 (plan round 1, M-3): every successful action, the hand-over included, reloads the history.
+  const [acted, setActed] = useState(0);
 
   useEffect(() => {
     const leaving = new AbortController();
@@ -72,6 +75,7 @@ export function QuoteDetail({
     if (answer.kind === 'ok') {
       setRefused(null);
       setVersion((v) => v + 1);
+      setActed((n) => n + 1);
       onChanged();
       // Spec 0007, R1: the Owner's Kazanıldı goes on to the job dialog once the result is saved.
       if (outcome === 'Won' && role === 'Owner') {
@@ -101,6 +105,7 @@ export function QuoteDetail({
       });
       if (response.ok) {
         setHandTo('');
+        setActed((n) => n + 1);
         onChanged();
         return;
       }
@@ -267,6 +272,9 @@ export function QuoteDetail({
             </p>
           )}
         </div>
+      )}
+      {(role === 'Owner' || role === 'Sales') && (
+        <History subject="quote" id={quote.id} refresh={acted} />
       )}
       {acting === 'revise' && (
         <ReviseDialog detail={detail} onDone={finished} onClose={() => setActing(null)} />

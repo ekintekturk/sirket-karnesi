@@ -5,9 +5,9 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { countsInto, isoDay, plainAmount } from '../CollectDialog';
 import { JobDetail } from '../JobDetail';
-import { jobDetail, line } from './world';
+import { jobDetail, line, noHistory } from './world';
 
-const server = setupServer();
+const server = setupServer(...noHistory);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
