@@ -7,7 +7,8 @@ public sealed class Organization
     public const int NameMaxLength = 200;
     public const int TimeZoneMaxLength = 100;
 
-    public Organization(Guid id, string name, string timeZone)
+    /// <param name="eventLogSince">When its EventLog starts: the organization's creation (spec 0012, R5, G3).</param>
+    public Organization(Guid id, string name, string timeZone, DateTimeOffset eventLogSince)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(id, Guid.Empty);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -15,6 +16,7 @@ public sealed class Organization
         Id = id;
         Name = name.Trim();
         TimeZone = timeZone;
+        EventLogSince = eventLogSince;
     }
 
     public Guid Id { get; private set; }
@@ -22,4 +24,10 @@ public sealed class Organization
     public string Name { get; private set; }
 
     public string TimeZone { get; private set; }
+
+    /// <summary>
+    /// Spec 0012, R5: actions before it have no entries. Organizations older than the EventLog got the
+    /// migration's time; a new one its creation time.
+    /// </summary>
+    public DateTimeOffset EventLogSince { get; private set; }
 }

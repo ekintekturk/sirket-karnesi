@@ -23,6 +23,76 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("SirketKarnesi.Domain.History.EventEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid?>("JobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("job_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("LineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("line_id");
+
+                    b.Property<Guid?>("QuoteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("quote_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.HasKey("Id")
+                        .HasName("pk_event_entries");
+
+                    b.HasIndex("TenantId", "ActorUserId")
+                        .HasDatabaseName("ix_event_entries_tenant_id_actor_user_id");
+
+                    b.HasIndex("TenantId", "LineId")
+                        .HasDatabaseName("ix_event_entries_tenant_id_line_id");
+
+                    b.HasIndex("TenantId", "JobId", "Id")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_event_entries_tenant_id_job_id_id")
+                        .HasFilter("job_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "QuoteId", "Id")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_event_entries_tenant_id_quote_id_id")
+                        .HasFilter("quote_id IS NOT NULL");
+
+                    b.ToTable("event_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_event_entries_kind", "kind IN ('JobOpened', 'LineCollected', 'CollectionUndone', 'JobCompleted', 'JobCancelled', 'QuoteSent', 'QuoteHandedOver', 'QuoteWon', 'QuoteLost', 'QuoteAbandoned')");
+
+                            t.HasCheckConstraint("ck_event_entries_subject", "(job_id IS NULL) <> (quote_id IS NULL) AND (line_id IS NULL OR job_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_event_entries_values", "jsonb_typeof(\"values\") = 'object'");
+                        });
+                });
+
             modelBuilder.Entity("SirketKarnesi.Domain.Identity.SignInSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -260,6 +330,9 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_revenue_lines");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("ak_revenue_lines_tenant_id_id");
 
                     b.HasIndex("TenantId", "JobId", "Year", "MonthNumber")
                         .HasDatabaseName("ix_revenue_lines_tenant_id_job_id_year_month_number");
@@ -511,6 +584,11 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset>("EventLogSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("event_log_since")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -585,6 +663,45 @@ namespace SirketKarnesi.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_users_role", "role IN ('Owner', 'Sales', 'Finance', 'Viewer')");
                         });
+                });
+
+            modelBuilder.Entity("SirketKarnesi.Domain.History.EventEntry", b =>
+                {
+                    b.HasOne("SirketKarnesi.Domain.Tenancy.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_entries_organizations_tenant_id");
+
+                    b.HasOne("SirketKarnesi.Domain.Tenancy.User", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ActorUserId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_entries_users_actor");
+
+                    b.HasOne("SirketKarnesi.Domain.Jobs.Job", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "JobId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_event_entries_jobs");
+
+                    b.HasOne("SirketKarnesi.Domain.Jobs.RevenueLine", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LineId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_event_entries_revenue_lines");
+
+                    b.HasOne("SirketKarnesi.Domain.QuotePipeline.Quote", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "QuoteId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_event_entries_quotes");
                 });
 
             modelBuilder.Entity("SirketKarnesi.Domain.Identity.SignInSession", b =>

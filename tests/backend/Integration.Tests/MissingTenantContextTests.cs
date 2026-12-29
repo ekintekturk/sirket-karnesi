@@ -59,7 +59,7 @@ public sealed class MissingTenantContextTests(DatabaseFixture database)
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var id = Guid.CreateVersion7();
-        db.Organizations.Add(new Domain.Tenancy.Organization(id, "X", "Europe/Istanbul"));
+        db.Organizations.Add(new Domain.Tenancy.Organization(id, "X", "Europe/Istanbul", TimeProvider.System.GetUtcNow()));
 
         var thrown = await Should.ThrowAsync<Exception>(() => db.SaveChangesAsync());
         (thrown as MissingTenantContextException ?? thrown.InnerException)

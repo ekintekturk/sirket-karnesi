@@ -37,8 +37,14 @@ public sealed class EventEntryTests
         entry.At.ShouldBe(At);
         entry.Values.ShouldBe(new EventValues
         {
-            Amount = 60_000m, Template = AllocationKind.MonthlyRecurring, MonthlyAmount = 10_000m, StartYear = 2026,
-            StartMonth = 9, EndYear = 2027, EndMonth = 2, QuoteNumber = "TKF-2026-0041",
+            Amount = 60_000m,
+            Template = AllocationKind.MonthlyRecurring,
+            MonthlyAmount = 10_000m,
+            StartYear = 2026,
+            StartMonth = 9,
+            EndYear = 2027,
+            EndMonth = 2,
+            QuoteNumber = "TKF-2026-0041",
         });
     }
 
@@ -57,8 +63,13 @@ public sealed class EventEntryTests
         entry.JobId.ShouldBe(line.JobId);
         entry.Values.ShouldBe(new EventValues
         {
-            LineYear = 2026, LineMonth = 9, Amount = 220_000m, Collected = 100_000m, Rest = 120_000m,
-            Date = new DateOnly(2026, 12, 20), Note = "havale",
+            LineYear = 2026,
+            LineMonth = 9,
+            Amount = 220_000m,
+            Collected = 100_000m,
+            Rest = 120_000m,
+            Date = new DateOnly(2026, 12, 20),
+            Note = "havale",
         });
     }
 
@@ -77,7 +88,11 @@ public sealed class EventEntryTests
         entry.Kind.ShouldBe(EventKind.CollectionUndone);
         entry.Values.ShouldBe(new EventValues
         {
-            LineYear = 2026, LineMonth = 9, Collected = 220_000m, Date = new DateOnly(2026, 12, 20), Note = "havale",
+            LineYear = 2026,
+            LineMonth = 9,
+            Collected = 220_000m,
+            Date = new DateOnly(2026, 12, 20),
+            Note = "havale",
         });
     }
 
@@ -101,7 +116,10 @@ public sealed class EventEntryTests
         entry.Kind.ShouldBe(EventKind.JobCancelled);
         entry.Values.ShouldBe(new EventValues
         {
-            PreviousState = nameof(JobState.Completed), Count = 4, Amount = 880_000m, StillCollected = 220_000m,
+            PreviousState = nameof(JobState.Completed),
+            Count = 4,
+            Amount = 880_000m,
+            StillCollected = 220_000m,
         });
     }
 

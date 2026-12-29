@@ -90,13 +90,13 @@ internal static class Roles
     }
 }
 
-internal sealed class CreateOrganizationHandler(IOrganizationStore store)
+internal sealed class CreateOrganizationHandler(IOrganizationStore store, TimeProvider time)
     : IRequestHandler<CreateOrganizationCommand, CreateOrganizationResult>
 {
     public async Task<Result<CreateOrganizationResult>> HandleAsync(
         CreateOrganizationCommand request, CancellationToken cancellationToken)
     {
-        var organization = new Organization(request.Id, request.Name, request.TimeZone);
+        var organization = new Organization(request.Id, request.Name, request.TimeZone, time.GetUtcNow());
         var users = request.Users.Select(ToUser).ToList();
 
         if (await store.FindCurrentAsync(cancellationToken) is { } existing)

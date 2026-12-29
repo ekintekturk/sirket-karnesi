@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SirketKarnesi.Application.Abstractions;
+using SirketKarnesi.Domain.History;
 using SirketKarnesi.Domain.Identity;
 using SirketKarnesi.Domain.Jobs;
 using SirketKarnesi.Domain.QuotePipeline;
@@ -26,6 +27,8 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
 
     public DbSet<RevenueLine> RevenueLines => Set<RevenueLine>();
 
+    public DbSet<EventEntry> EventEntries => Set<EventEntry>();
+
     /// <summary>Null matches nothing; TenantGuardInterceptor throws before such a query is sent.</summary>
     private Guid? CurrentTenantId => tenant.TenantId;
 
@@ -38,6 +41,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
             organization.Property(o => o.Id).ValueGeneratedNever();
             organization.Property(o => o.Name).HasMaxLength(Organization.NameMaxLength);
             organization.Property(o => o.TimeZone).HasMaxLength(Organization.TimeZoneMaxLength);
+            organization.Property(o => o.EventLogSince).HasDefaultValueSql("now()").ValueGeneratedNever();
             organization.HasQueryFilter(o => o.Id == CurrentTenantId);
         });
 
@@ -78,6 +82,56 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
         });
 
         ConfigureQuotePipeline(modelBuilder);
+        ConfigureEventLog(modelBuilder);
+    }
+
+    /// <summary>
+    /// Spec 0012: the EventLog. Append-only — the application role may only read and insert (R4); every
+    /// reference carries the tenant (ADR 0003); exactly one job or quote, a line only with its job.
+    /// </summary>
+    private void ConfigureEventLog(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<EventEntry>(entry =>
+        {
+            entry.ToTable("event_entries", table =>
+            {
+                table.HasCheckConstraint(EventKindCheck, "kind IN ("
+                    + string.Join(", ", Enum.GetNames<EventKind>().Select(n => $"'{n}'")) + ")");
+                table.HasCheckConstraint("ck_event_entries_subject",
+                    "(job_id IS NULL) <> (quote_id IS NULL) AND (line_id IS NULL OR job_id IS NOT NULL)");
+                table.HasCheckConstraint("ck_event_entries_values", "jsonb_typeof(\"values\") = 'object'");
+            });
+            entry.HasKey(e => e.Id);
+            entry.Property(e => e.Id).ValueGeneratedNever();
+            entry.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entry.Property(e => e.Values).HasColumnType("jsonb").HasConversion(EventValuesJson.Converter, EventValuesJson.Comparer);
+            entry.HasIndex(e => new { e.TenantId, e.JobId, e.Id }).IsDescending(false, false, true)
+                .HasFilter("job_id IS NOT NULL").HasDatabaseName("ix_event_entries_tenant_id_job_id_id");
+            entry.HasIndex(e => new { e.TenantId, e.QuoteId, e.Id }).IsDescending(false, false, true)
+                .HasFilter("quote_id IS NOT NULL").HasDatabaseName("ix_event_entries_tenant_id_quote_id_id");
+            entry.HasOne<Organization>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Restrict);
+            entry.HasOne<User>().WithMany()
+                .HasForeignKey(e => new { e.TenantId, e.ActorUserId })
+                .HasPrincipalKey(u => new { u.TenantId, u.Id })
+                .HasConstraintName("fk_event_entries_users_actor")
+                .OnDelete(DeleteBehavior.Restrict);
+            entry.HasOne<Job>().WithMany()
+                .HasForeignKey(e => new { e.TenantId, e.JobId })
+                .HasPrincipalKey(j => new { j.TenantId, j.Id })
+                .HasConstraintName("fk_event_entries_jobs")
+                .OnDelete(DeleteBehavior.Restrict);
+            entry.HasOne<Quote>().WithMany()
+                .HasForeignKey(e => new { e.TenantId, e.QuoteId })
+                .HasPrincipalKey(q => new { q.TenantId, q.Id })
+                .HasConstraintName("fk_event_entries_quotes")
+                .OnDelete(DeleteBehavior.Restrict);
+            entry.HasOne<RevenueLine>().WithMany()
+                .HasForeignKey(e => new { e.TenantId, e.LineId })
+                .HasPrincipalKey(l => new { l.TenantId, l.Id })
+                .HasConstraintName("fk_event_entries_revenue_lines")
+                .OnDelete(DeleteBehavior.Restrict);
+            entry.HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        });
     }
 
     /// <summary>
@@ -244,6 +298,7 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
             });
             line.HasKey(l => l.Id);
             line.Property(l => l.Id).ValueGeneratedNever();
+            line.HasAlternateKey(l => new { l.TenantId, l.Id }).HasName("ak_revenue_lines_tenant_id_id");
             line.Property(l => l.Amount).HasPrecision(18, 2);
             line.Property(l => l.State).HasConversion<string>().HasMaxLength(20);
             line.Property(l => l.Note).HasMaxLength(RevenueLine.NoteMaxLength);
@@ -269,4 +324,5 @@ internal sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITena
     internal const string JobCustomerKey = "fk_jobs_customers";
     internal const string JobQuoteKey = "fk_jobs_quotes";
     internal const string JobResponsibleKey = "fk_jobs_users_responsible";
+    internal const string EventKindCheck = "ck_event_entries_kind";
 }
