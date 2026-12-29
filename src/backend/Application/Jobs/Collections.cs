@@ -1,5 +1,6 @@
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Domain.Common;
+using SirketKarnesi.Domain.History;
 using SirketKarnesi.Domain.Jobs;
 using SirketKarnesi.Domain.Tenancy;
 
@@ -61,7 +62,7 @@ internal static class CollectionRules
     }
 }
 
-internal sealed class CollectLineHandler(IJobStore store, ICallerIdentity caller, TimeProvider time)
+internal sealed class CollectLineHandler(IJobStore store, ICallerIdentity caller, TimeProvider time, IEventLog log)
     : IRequestHandler<CollectLineCommand, JobChanged>
 {
     public async Task<Result<JobChanged>> HandleAsync(CollectLineCommand request, CancellationToken cancellationToken)
@@ -88,6 +89,7 @@ internal sealed class CollectLineHandler(IJobStore store, ICallerIdentity caller
             return Result<JobChanged>.Failure(JobRules.Invalid(JobRules.Describe(errors)));
         }
 
+        log.Record(EventEntry.Collected(line, request.Date, request.Amount, request.Note, caller.UserId!.Value, time.GetUtcNow()));
         var rest = line.Collect(request.Date, request.Amount, request.Note);
         job.Touch();
         return await CollectionRules.SaveAsync(store, job, rest, cancellationToken);
@@ -131,7 +133,7 @@ internal sealed class PreviewCollectionHandler(IJobStore store, ICallerIdentity 
     }
 }
 
-internal sealed class UndoCollectionHandler(IJobStore store, ICallerIdentity caller)
+internal sealed class UndoCollectionHandler(IJobStore store, ICallerIdentity caller, TimeProvider time, IEventLog log)
     : IRequestHandler<UndoCollectionCommand, JobChanged>
 {
     public async Task<Result<JobChanged>> HandleAsync(UndoCollectionCommand request, CancellationToken cancellationToken)
@@ -147,13 +149,15 @@ internal sealed class UndoCollectionHandler(IJobStore store, ICallerIdentity cal
             return Result<JobChanged>.Failure(CollectionRules.Refused(CollectionRules.StateChanged));
         }
 
+        log.Record(EventEntry.CollectionUndone(line, caller.UserId!.Value, time.GetUtcNow()));
         line.Undo();
         job.Touch();
         return await CollectionRules.SaveAsync(store, job, null, cancellationToken);
     }
 }
 
-internal sealed class CompleteJobHandler(IJobStore store, ICallerIdentity caller) : IRequestHandler<CompleteJobCommand, JobChanged>
+internal sealed class CompleteJobHandler(IJobStore store, ICallerIdentity caller, TimeProvider time, IEventLog log)
+    : IRequestHandler<CompleteJobCommand, JobChanged>
 {
     public async Task<Result<JobChanged>> HandleAsync(CompleteJobCommand request, CancellationToken cancellationToken)
     {
@@ -167,12 +171,15 @@ internal sealed class CompleteJobHandler(IJobStore store, ICallerIdentity caller
             return Result<JobChanged>.Failure(CollectionRules.Refused(CollectionRules.StateChanged));
         }
 
+        log.Record(EventEntry.JobCompleted(job, await store.LinesAsync(job.Id, cancellationToken), caller.UserId!.Value,
+            time.GetUtcNow()));
         job.Complete();
         return await CollectionRules.SaveAsync(store, job, null, cancellationToken);
     }
 }
 
-internal sealed class CancelJobHandler(IJobStore store, ICallerIdentity caller) : IRequestHandler<CancelJobCommand, JobChanged>
+internal sealed class CancelJobHandler(IJobStore store, ICallerIdentity caller, TimeProvider time, IEventLog log)
+    : IRequestHandler<CancelJobCommand, JobChanged>
 {
     public async Task<Result<JobChanged>> HandleAsync(CancelJobCommand request, CancellationToken cancellationToken)
     {
@@ -186,7 +193,9 @@ internal sealed class CancelJobHandler(IJobStore store, ICallerIdentity caller) 
             return Result<JobChanged>.Failure(CollectionRules.Refused(CollectionRules.StateChanged));
         }
 
-        job.Cancel(await store.LockLinesAsync(job.Id, cancellationToken));
+        var lines = await store.LockLinesAsync(job.Id, cancellationToken);
+        log.Record(EventEntry.JobCancelled(job, lines, caller.UserId!.Value, time.GetUtcNow()));
+        job.Cancel(lines);
         return await CollectionRules.SaveAsync(store, job, null, cancellationToken);
     }
 }

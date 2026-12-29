@@ -93,6 +93,7 @@ public sealed class QuotePipelineAccessTests
         services.AddSingleton<ICallerIdentity>(caller);
         services.AddSingleton<ITenantScope>(new PassThroughScope());
         services.AddSingleton<IPipelineStore>(store);
+        services.AddSingleton<IEventLog>(new NoEventLog());
         services.AddSingleton<TimeProvider>(new FixedClock(new DateTimeOffset(2026, 12, 25, 9, 0, 0, TimeSpan.Zero)));
         services.AddApplication();
         var dispatcher = services.BuildServiceProvider().GetRequiredService<IDispatcher>();
@@ -100,6 +101,13 @@ public sealed class QuotePipelineAccessTests
         return result.IsSuccess ? null : (string)result.Error.Code;
     }
 
+
+    private sealed class NoEventLog : IEventLog
+    {
+        public void Record(Domain.History.EventEntry entry)
+        {
+        }
+    }
 
     private sealed record Caller(Guid? TenantId, Guid? UserId, Role? Role) : ICallerTenant, ICallerIdentity;
 

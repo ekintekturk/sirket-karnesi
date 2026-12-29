@@ -1,6 +1,7 @@
 using FluentValidation;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Domain.Common;
+using SirketKarnesi.Domain.History;
 using SirketKarnesi.Domain.Jobs;
 using SirketKarnesi.Domain.QuotePipeline;
 using SirketKarnesi.Domain.Tenancy;
@@ -95,8 +96,9 @@ internal static class JobRules
         row.ContractAmount, row.State, row.Collected, row.Remaining, row.ResponsibleUserId, row.ResponsibleName);
 
     /// <summary>Checks the draft for this month in the organization's time zone and opens the job.</summary>
+    /// <remarks>Spec 0012: the opening's entry, with the quote's number for a quote's job, is saved with the job.</remarks>
     public static async Task<Result<OpenedJob>> OpenAsync(IJobStore store, ICallerTenant tenant, ICallerIdentity caller,
-        TimeProvider time, JobDraft draft, CancellationToken cancellationToken)
+        TimeProvider time, IEventLog log, JobDraft draft, string? quoteNumber, CancellationToken cancellationToken)
     {
         var today = Today(time, await store.TimeZoneAsync(cancellationToken));
         var current = Month.Of(today);
@@ -107,8 +109,10 @@ internal static class JobRules
         }
 
         var number = await store.NextNumberAsync(cancellationToken);
+        var now = time.GetUtcNow();
         var (job, lines) = Job.Open(Guid.CreateVersion7(), tenant.TenantId!.Value, number, draft, current,
-            caller.UserId!.Value, time.GetUtcNow());
+            caller.UserId!.Value, now);
+        log.Record(EventEntry.JobOpened(job, quoteNumber, caller.UserId!.Value, now));
         return await store.AddJobAsync(job, lines, cancellationToken) switch
         {
             JobSave.Saved => Result<OpenedJob>.Success(new OpenedJob(job.Id, JobNumber.Display(job.Number))),
@@ -155,7 +159,8 @@ internal sealed class OpenJobValidator : AbstractValidator<OpenJobCommand>
     }
 }
 
-internal sealed class OpenJobFromQuoteHandler(IJobStore store, ICallerTenant tenant, ICallerIdentity caller, TimeProvider time)
+internal sealed class OpenJobFromQuoteHandler(
+    IJobStore store, ICallerTenant tenant, ICallerIdentity caller, TimeProvider time, IEventLog log)
     : IRequestHandler<OpenJobFromQuoteCommand, OpenedJob>
 {
     public async Task<Result<OpenedJob>> HandleAsync(OpenJobFromQuoteCommand request, CancellationToken cancellationToken)
@@ -177,11 +182,12 @@ internal sealed class OpenJobFromQuoteHandler(IJobStore store, ICallerTenant ten
 
         var draft = new JobDraft(quote.CustomerId, quote.Id, request.Title, quote.Amount, JobRules.Template(request.Template),
             new Month(request.StartYear, request.StartMonth), quote.ResponsibleUserId);
-        return await JobRules.OpenAsync(store, tenant, caller, time, draft, cancellationToken);
+        return await JobRules.OpenAsync(store, tenant, caller, time, log, draft, quote.Number, cancellationToken);
     }
 }
 
-internal sealed class OpenJobHandler(IJobStore store, ICallerTenant tenant, ICallerIdentity caller, TimeProvider time)
+internal sealed class OpenJobHandler(
+    IJobStore store, ICallerTenant tenant, ICallerIdentity caller, TimeProvider time, IEventLog log)
     : IRequestHandler<OpenJobCommand, OpenedJob>
 {
     public async Task<Result<OpenedJob>> HandleAsync(OpenJobCommand request, CancellationToken cancellationToken)
@@ -203,7 +209,7 @@ internal sealed class OpenJobHandler(IJobStore store, ICallerTenant tenant, ICal
 
         var draft = new JobDraft(request.CustomerId, null, request.Title, request.Amount, JobRules.Template(request.Template),
             new Month(request.StartYear, request.StartMonth), person.Id);
-        return await JobRules.OpenAsync(store, tenant, caller, time, draft, cancellationToken);
+        return await JobRules.OpenAsync(store, tenant, caller, time, log, draft, null, cancellationToken);
     }
 }
 

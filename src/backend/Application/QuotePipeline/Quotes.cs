@@ -1,6 +1,7 @@
 using FluentValidation;
 using SirketKarnesi.Application.Abstractions;
 using SirketKarnesi.Domain.Common;
+using SirketKarnesi.Domain.History;
 using SirketKarnesi.Domain.QuotePipeline;
 using SirketKarnesi.Domain.Tenancy;
 
@@ -270,7 +271,8 @@ internal sealed class GetQuoteHandler(IPipelineStore store, ICallerIdentity call
     }
 }
 
-internal sealed class HandOverQuoteHandler(IPipelineStore store) : IRequestHandler<HandOverQuoteCommand, bool>
+internal sealed class HandOverQuoteHandler(IPipelineStore store, ICallerIdentity caller, TimeProvider time, IEventLog log)
+    : IRequestHandler<HandOverQuoteCommand, bool>
 {
     public async Task<Result<bool>> HandleAsync(HandOverQuoteCommand request, CancellationToken cancellationToken)
     {
@@ -290,6 +292,13 @@ internal sealed class HandOverQuoteHandler(IPipelineStore store) : IRequestHandl
             return Result<bool>.Failure(Pipeline.Invalid("responsible: an Owner or Sales user"));
         }
 
+        if (person.Id == quote.ResponsibleUserId)
+        {
+            // Spec 0012, G6: the same user changes nothing and leaves no entry.
+            return Result<bool>.Success(true);
+        }
+
+        log.Record(EventEntry.QuoteHandedOver(quote, person.Id, caller.UserId!.Value, time.GetUtcNow()));
         quote.HandTo(person.Id);
         return await store.SaveQuoteAsync(quote, cancellationToken) == QuoteSave.Saved
             ? Result<bool>.Success(true)
@@ -327,7 +336,7 @@ internal sealed class ReviseQuoteHandler(IPipelineStore store, ICallerIdentity c
     }
 }
 
-internal sealed class SendQuoteHandler(IPipelineStore store, ICallerIdentity caller)
+internal sealed class SendQuoteHandler(IPipelineStore store, ICallerIdentity caller, TimeProvider time, IEventLog log)
     : IRequestHandler<SendQuoteCommand, QuoteChanged>
 {
     public async Task<Result<QuoteChanged>> HandleAsync(SendQuoteCommand request, CancellationToken cancellationToken)
@@ -344,11 +353,12 @@ internal sealed class SendQuoteHandler(IPipelineStore store, ICallerIdentity cal
         }
 
         quote.Send();
+        log.Record(EventEntry.QuoteSent(quote, caller.UserId!.Value, time.GetUtcNow()));
         return Pipeline.Saved(await store.SaveActionAsync(null, cancellationToken), quote);
     }
 }
 
-internal sealed class CloseQuoteHandler(IPipelineStore store, ICallerIdentity caller, TimeProvider time)
+internal sealed class CloseQuoteHandler(IPipelineStore store, ICallerIdentity caller, TimeProvider time, IEventLog log)
     : IRequestHandler<CloseQuoteCommand, QuoteChanged>
 {
     public async Task<Result<QuoteChanged>> HandleAsync(CloseQuoteCommand request, CancellationToken cancellationToken)
@@ -366,7 +376,9 @@ internal sealed class CloseQuoteHandler(IPipelineStore store, ICallerIdentity ca
         }
 
         var today = Pipeline.Today(time, await store.TimeZoneAsync(cancellationToken));
-        quote.Close(request.Outcome, request.Reason, request.Note, today, time.GetUtcNow(), caller.UserId!.Value);
+        var now = time.GetUtcNow();
+        log.Record(EventEntry.QuoteClosed(quote, request.Outcome, request.Reason, caller.UserId!.Value, now));
+        quote.Close(request.Outcome, request.Reason, request.Note, today, now, caller.UserId!.Value);
         return Pipeline.Saved(await store.SaveActionAsync(null, cancellationToken), quote);
     }
 }

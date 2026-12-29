@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IScorecardReader, ScorecardReader>();
         services.AddScoped<IPipelineStore, PipelineStore>();
         services.AddScoped<IJobStore, JobStore>();
+        services.AddScoped<IEventLog, EventLog>();
         services.AddSingleton<ISignInLookup, SignInLookup>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(new AuthSettings(configuration));
