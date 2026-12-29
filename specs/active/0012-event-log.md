@@ -1,6 +1,6 @@
 # Spec 0012 — EventLog: a record of money and state changes
 
-- Status: Draft
+- Status: Approved
 - Mode: lite
 - Plan: `specs/plans/0012-plan.md`
 - Self-critique: done
