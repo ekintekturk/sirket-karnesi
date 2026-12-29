@@ -559,6 +559,9 @@ OPEN
       { print }
       END { if (!done) exit 3 }' < "$plan" > "$T/plan" \
       || refuse "$planrel: no '- Spec:' line names $specrel — fix it by hand first"
+    # The Scorecard is filled (spec 0011): after every other refusal, before anything is written.
+    sc=$(sc_blank "$spec") || refuse "$specrel: Scorecard could not be read — fill it before the ship"
+    [ -z "$sc" ] || refuse "$specrel: Scorecard incomplete — $(printf '%s\n' "$sc" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }') (fill it before the ship)"
     had_edits "$specrel" "$planrel"; snapshot "$specrel" "$donerel" "$planrel"
     put_file spec "$specrel"; put_file plan "$planrel"
     git -C "$ROOT" mv -- "$specrel" "$donerel" || fail "git mv failed"

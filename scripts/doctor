@@ -653,6 +653,9 @@ $(git -C "$ROOT" -c core.quotePath=false ls-files --others --exclude-standard --
       case "$f" in specs/done/[0-9]*.md) ;; *) continue ;; esac
       [ -f "$ROOT/$f" ] || continue
       self=${f##*/}; self=${self%%-*}
+      # The Scorecard is filled (spec 0011), as gate ship requires; unreadable reads as incomplete.
+      if sc=$(sc_blank "$ROOT/$f"); then :; else sc="Scorecard could not be read"; fi
+      [ -z "$sc" ] || gate "Scorecard incomplete in a new ship: $f — $(printf '%s\n' "$sc" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')"
       # Sensitive: a line that starts (after bullet / emphasis) with "sensitive area(s)" and a
       # separator (: — -); its value, past emphasis, quotes or brackets, starts with none or n/a,
       # or the spec is sensitive (an empty value too).

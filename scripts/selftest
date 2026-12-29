@@ -336,6 +336,10 @@ BASE=$(git -C "$W" rev-parse HEAD)
 reset()  { git -C "$W" reset -q --hard "$BASE"; git -C "$W" clean -qfdx; }
 commit() { git -C "$W" add -A; git -C "$W" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm "$1"; }
 put()    { _pd=$W/$1; mkdir -p "${_pd%/*}"; f=$1; shift; printf '%s\n' "$@" > "$W/$f"; }
+# score <file>: a filled Scorecard (spec 0011), before "## Definition of Done" or at the end — the
+# fixture input every ship needs now; the asserts around it are unchanged.
+score()  { _sf=$W/$1; LC_ALL=C awk 'BEGIN { b = "## Scorecard (fill at ship)\n| Metric | Value |\n|---|---|\n| Spec revisions | 0 |\n| Fix rounds | 1 |\n| Review findings: real / noise / deferred | 1 / 0 / 0 |\n| Regressions introduced | 0 |\n| Bugs escaped to production | n/a |\n" }
+  /^## Definition of Done/ && !d { printf "%s\n", b; d = 1 } { print } END { if (!d) { print ""; printf "%s", b } }' "$_sf" > "$_sf.sc" && cat "$_sf.sc" > "$_sf" && rm -f "$_sf.sc"; }
 # CI's base-ref and event variables would point doctor at refs and a payload the fixture doesn't
 # have; doctor_pr <payload> sets the event payload on purpose.
 doctor() { run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
@@ -492,7 +496,7 @@ put specs/plans/0040-plan.md '# Plan 0040' '- Approved by / on: Ada, 2026-11-02'
   '| AC-3 | `test_absent_name`; `tests/unit/sample_test.txt::test_not_in_file`; `nomatch_*`; `specs/active/0040-map.md` | fast |' \
   '' '## Build evidence' '| AC-9 | `test_outside_the_map` | fast |'
 put tests/unit/sample_test.txt 'def test_present_one(): ...' 'def test_in_file(): ...' 'def test_wild_card(): ...' 'def test_param(): ...'
-put specs/done/0041-old.md '# Spec 0041' '- Status: Shipped'
+put specs/done/0041-old.md '# Spec 0041' '- Status: Shipped'; score specs/done/0041-old.md
 put specs/plans/0041-plan.md '# Plan 0041' '- Approved by / on: Ada, 2026-10-01' '## Criterion ↔ test map' \
   '| Acceptance criterion | Proven by | Profile |' '|---|---|---|' '| AC-1 | `test_renamed_since` | fast |'
 doctor
@@ -534,23 +538,23 @@ exits 1 "new ship with an unproven criterion under --strict"; has "FAIL  uncheck
 doctor;            hasnt "criterion in a new ship" "a spec already shipped at the base is not judged again"
 reset; put specs/done/0021-mini.md '# Spec 0021 (mini)' '- Status: Shipped' '- [x] CB-1 — done' '- [ ] PB-1 — not proven'
 doctor;            has "unchecked criterion in a new ship: specs/done/0021-mini.md PB-1" "mini-spec CB-/PB- lines are judged too"
-reset; put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- [ ] ~~AC-1 — c~~ → moved to B-3 — Ada, 2026-10-29, needs a newer runtime'
+reset; put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- [ ] ~~AC-1 — c~~ → moved to B-3 — Ada, 2026-10-29, needs a newer runtime'; score specs/done/0022-move.md
 doctor;            has "moved criterion has no backlog entry: specs/done/0022-move.md AC-1 → B-3" "a move to a backlog entry that does not exist → gate"
 put specs/backlog.md '# Backlog' '- **B-3** — needs a newer runtime'
 doctor;            hasnt "0022-move.md" "a move to an existing backlog entry is accepted"
-put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- [ ] AC-1 — c -> moved to B-3 — Ada, 2026-10-29'
+put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- [ ] AC-1 — c -> moved to B-3 — Ada, 2026-10-29'; score specs/done/0022-move.md
 doctor;            hasnt "0022-move.md" "the ASCII arrow is accepted too"
 put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- [ ] ~~AC-1 — c~~'
 doctor;            has "unchecked criterion in a new ship: specs/done/0022-move.md AC-1" "striking a criterion through without a target does not move it"
-put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- [ ] AC-1 — c → moved to spec 0007'
+put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- [ ] AC-1 — c → moved to spec 0007'; score specs/done/0022-move.md
 doctor;            has "moved criterion has no open target spec: specs/done/0022-move.md AC-1 → spec 0007" "a move to a spec that does not exist → gate"
 put specs/active/0007-later.md '# Spec 0007' '- Status: Draft'
 doctor;            hasnt "0022-move.md" "a move to an existing spec is accepted"
 put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' 'Sensitive area: payments' '- [ ] AC-1 — c → moved to spec 0007'
 doctor;            has "a sensitive-area criterion cannot be moved out: specs/done/0022-move.md AC-1" "a sensitive-area criterion is never moved out"
-put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- Sensitive area: none' '- [ ] AC-1 — c → moved to spec 0007'
+put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- Sensitive area: none' '- [ ] AC-1 — c → moved to spec 0007'; score specs/done/0022-move.md
 doctor;            hasnt "0022-move.md" "'Sensitive area: none' is not a sensitive area"
-put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' 'This is not a Sensitive area: just prose.' '- [ ] AC-1 — c → moved to spec 0007'
+put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' 'This is not a Sensitive area: just prose.' '- [ ] AC-1 — c → moved to spec 0007'; score specs/done/0022-move.md
 doctor;            hasnt "0022-move.md" "prose mentioning a sensitive area is not a declaration"
 put specs/done/0022-move.md '# Spec 0022' '- Status: Shipped' '- sensitive areas: payments' '- [ ] AC-1 — c → moved to spec 0007'
 doctor;            has "a sensitive-area criterion cannot be moved out: specs/done/0022-move.md AC-1" "'Sensitive areas:' in any case is a declaration"
@@ -574,7 +578,7 @@ doctor;            has "unchecked criterion in a new ship: specs/done/0032-fc.md
 has "unchecked criterion in a new ship: specs/done/0032-fc.md AC-2 —" "… an empty box is unchecked"
 hasnt "0032-fc.md AC-3" "… a line without a checkbox (evidence table) is not a criterion";  hasnt "0032-fc.md AC-4" "… a ticked one is fine"
 put specs/backlog.md '# Backlog' '- **B-3** — x'
-put specs/done/0032-fc.md '# Spec 0032' '- Status: Shipped' '- [ ] AC-1 — c → moved to B-3 — Ada, 2026-10-29, was ~~B-2~~'
+put specs/done/0032-fc.md '# Spec 0032' '- Status: Shipped' '- [ ] AC-1 — c → moved to B-3 — Ada, 2026-10-29, was ~~B-2~~'; score specs/done/0032-fc.md
 doctor;            hasnt "0032-fc.md" "a ~~ after the marker does not hide the move"
 put specs/active/0007-later.md '# Spec 0007' '- Status: Draft'
 for decl in '- **Sensitive area:** payments' '* Sensitive area: payments' '__Sensitive areas__: payments'; do
@@ -582,7 +586,7 @@ for decl in '- **Sensitive area:** payments' '* Sensitive area: payments' '__Sen
   doctor;          has "a sensitive-area criterion cannot be moved out: specs/done/0032-fc.md AC-1" "sensitive declared as '$decl' blocks a move"
 done
 for decl in '- Sensitive area: None — docs only' '- Sensitive area: n/a'; do
-  put specs/done/0032-fc.md '# Spec 0032' '- Status: Shipped' "$decl" '- [ ] AC-1 — c → moved to spec 0007'
+  put specs/done/0032-fc.md '# Spec 0032' '- Status: Shipped' "$decl" '- [ ] AC-1 — c → moved to spec 0007'; score specs/done/0032-fc.md
   doctor;          hasnt "0032-fc.md" "'$decl' is not sensitive"
 done
 reset; put specs/done/0034-first.md '# Spec 0034' '- Status: Shipped' '- [ ] AC-2 — unproven, depends on [x] AC-1' '- [ ] AC-3 — a ship shows `- [x] AC-1` lines' '- [x] AC-4 — proven; see [ ] AC-9'
@@ -591,7 +595,7 @@ has "unchecked criterion in a new ship: specs/done/0034-first.md AC-3 —" "… 
 hasnt "0034-first.md AC-1" "… and the id is the first one on the line"
 put specs/active/0007-later.md '# Spec 0007' '- Status: Draft'
 for decl in '- Sensitive area(s): none' '- Sensitive area — none' '- Sensitive area: `none`' '- Sensitive area: (none)' 'Sensitive areas are not touched by this change.'; do
-  put specs/done/0034-first.md '# Spec 0034' '- Status: Shipped' "$decl" '- [ ] AC-1 — c → moved to spec 0007'
+  put specs/done/0034-first.md '# Spec 0034' '- Status: Shipped' "$decl" '- [ ] AC-1 — c → moved to spec 0007'; score specs/done/0034-first.md
   doctor;          hasnt "0034-first.md" "'$decl' does not make the spec sensitive"
 done
 for decl in '- Sensitive area:' '1) Sensitive area: payments' '- Sensitive area: nonexistent-flag'; do
@@ -599,7 +603,7 @@ for decl in '- Sensitive area:' '1) Sensitive area: payments' '- Sensitive area:
   doctor;          has "a sensitive-area criterion cannot be moved out: specs/done/0034-first.md AC-1" "'$decl' makes the spec sensitive (fail closed)"
 done
 put specs/backlog.md '# Backlog' '- **B-3** — x'
-put specs/done/0034-first.md '# Spec 0034' '- Status: Shipped' '- [ ] ~~AC-1 — c~~ → moved to B-3'
+put specs/done/0034-first.md '# Spec 0034' '- Status: Shipped' '- [ ] ~~AC-1 — c~~ → moved to B-3'; score specs/done/0034-first.md
 doctor;            hasnt "0034-first.md" "a struck id is cut at its closing ~~, the marker after it counts"
 put specs/done/0034-first.md '# Spec 0034' '- Status: Shipped' '- [ ] ~~AC-1 — → moved to B-3 inside the strike~~ no marker after'
 doctor;            has "unchecked criterion in a new ship: specs/done/0034-first.md AC-1 —" "… a marker inside the struck text does not count"
@@ -620,14 +624,25 @@ reset; printf '# Spec 0026\n- Status: Shipped\n- [ ] AC-1 \377 latin-1 byte\n' >
 run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 has "unchecked criterion in a new ship: specs/done/0026-enc.md AC-1 —" "a spec with a non-UTF-8 byte is read, its id exact (UTF-8 locale)"
 put specs/backlog.md '# Backlog' '- **B-3** — x'
-printf '# Spec 0026\n- Status: Shipped\n- [ ] ~~AC-1 caf\351~~ \342\206\222 moved to B-3 \342\200\224 Ada\n' > "$W/specs/done/0026-enc.md"
+printf '# Spec 0026\n- Status: Shipped\n- [ ] ~~AC-1 caf\351~~ \342\206\222 moved to B-3 \342\200\224 Ada\n' > "$W/specs/done/0026-enc.md"; score specs/done/0026-enc.md
 run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 hasnt "0026-enc.md" "a valid move in a Latin-1 spec is accepted under a UTF-8 locale"
-printf '# Spec 0026\n- Status: Shipped\n- [ ] AC-1 caf\351 \342\206\222 moved to B-3 \342\200\224 Ada\n' > "$W/specs/done/0026-enc.md"
+printf '# Spec 0026\n- Status: Shipped\n- [ ] AC-1 caf\351 \342\206\222 moved to B-3 \342\200\224 Ada\n' > "$W/specs/done/0026-enc.md"; score specs/done/0026-enc.md
 run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 hasnt "0026-enc.md" "… also with the Latin-1 byte outside a strike (bytes, not characters)"
 reset; put specs/done/0027-mini.md '# Spec 0027 (mini)' '- Status: Shipped' '- [x] CB-1 — ok' '- [ ] CB-2 — not proven'
 doctor;            has "unchecked criterion in a new ship: specs/done/0027-mini.md CB-2" "an unchecked CB- line is judged"
+# The Scorecard of a new ship (spec 0011): missing or blank is a gate; an old ship is not judged.
+reset; put specs/done/0036-sc.md '# Spec 0036' '- Status: Shipped' '- [x] AC-1 — ok'
+doctor;            has "WARN  Scorecard incomplete in a new ship: specs/done/0036-sc.md — no Scorecard section, Spec revisions" "doctor: new ship with an incomplete Scorecard → WARN, naming what is missing"
+commit "ship 0036"
+doctor_base "$BASE" --strict
+exits 1 "doctor: new ship with an incomplete Scorecard under --strict"; has "FAIL  Scorecard incomplete in a new ship: specs/done/0036-sc.md" "… FAIL, naming the spec"
+doctor;            hasnt "Scorecard incomplete" "doctor: an old ship with no Scorecard is not judged again"
+reset; put specs/done/0036-sc.md '# Spec 0036' '- Status: Shipped' '- [x] AC-1 — ok'; score specs/done/0036-sc.md
+doctor;            hasnt "Scorecard incomplete" "doctor: a new ship with a filled Scorecard is fine"
+sed 's#^| Fix rounds |.*#| Fix rounds | <!-- later --> |#' "$W/specs/done/0036-sc.md" > "$TMP/p" && cat "$TMP/p" > "$W/specs/done/0036-sc.md"
+doctor;            has "Scorecard incomplete in a new ship: specs/done/0036-sc.md — Fix rounds" "doctor: new ship with an incomplete Scorecard — a comment-only value is blank"
 # Base refs: an old ship next to a new one; the active → done move; the PR merge-base path.
 reset; put specs/done/0028-old.md '# Spec 0028' '- Status: Shipped' '- [ ] AC-1 — old, unchecked'; commit "ship 0028"
 OLD=$(git -C "$W" rev-parse HEAD)
@@ -766,6 +781,11 @@ done
 # The scanner is copied in doctor and gate (plan 0018, Risk 1): the two bodies stay identical (review round 1, I-1).
 sed -n '/^nc_lines() {/,/^}/p' "$ROOT/scripts/doctor" > "$TMP/nc-doctor"; sed -n '/^nc_lines() {/,/^}/p' "$ROOT/scripts/gate" > "$TMP/nc-gate"
 out=$(diff "$TMP/nc-doctor" "$TMP/nc-gate"); [ -s "$TMP/nc-doctor" ] && [ -z "$out" ]; report $? "open questions: doctor's and gate's nc_lines are the same text"
+# The Scorecard check is copied in doctor and gate too (spec 0011): the two bodies stay identical.
+sed -n '/^sc_blank() {/,/^}/p' "$ROOT/scripts/doctor" > "$TMP/sc-doctor"; sed -n '/^sc_blank() {/,/^}/p' "$ROOT/scripts/gate" > "$TMP/sc-gate"
+out=$(diff "$TMP/sc-doctor" "$TMP/sc-gate"); [ -s "$TMP/sc-doctor" ] && [ -z "$out" ]; report $? "scorecard: doctor's and gate's sc_blank are the same text"
+sed -n '/^## Scorecard/,/^## [^S]/p' "$ROOT/specs/TEMPLATE.md" > "$TMP/sc-t1"; sed -n '/^## Scorecard/,/^## [^S]/p' "$ROOT/specs/TEMPLATE-mini.md" > "$TMP/sc-t2"
+[ -s "$TMP/sc-t1" ] && cmp -s "$TMP/sc-t1" "$TMP/sc-t2"; report $? "templates: Scorecard sections identical (TEMPLATE.md, TEMPLATE-mini.md)"
 reset; cp "$W/specs/TEMPLATE.md" "$W/specs/active/0001-demo.md"; cp "$W/specs/TEMPLATE-mini.md" "$W/specs/active/0002-mini.md"
 doctor;            hasnt "open questions in" "open questions: the untouched templates copied as specs hold no marker"
 
@@ -1421,7 +1441,7 @@ put specs/active/0001-demo.md "# Spec 0001 — demo" "" "- Status: In progress" 
   "- Self-critique: done" "" "## Intent" "Demo intent." "" "## Requirements" "1. It works well." "" "## Acceptance criteria" \
   "- [ ] AC-1 — it works" "- [ ] ~~AC-2 — it flies~~ → moved to B-7 — selftest, 2026-01-01, later" "" "## Definition of Done" "- [ ] Docs updated"
 sed "s/@$BASE\$/@$(git -C "$W" rev-parse HEAD)/" "$W/specs/plans/0001-plan.md" > "$TMP/p" && cat "$TMP/p" > "$W/specs/plans/0001-plan.md"
-commit "spec ready, evidence after the fix"; gate approve-plan 0001 >/dev/null 2>&1
+score specs/active/0001-demo.md; commit "spec ready, evidence after the fix"; gate approve-plan 0001 >/dev/null 2>&1
 put specs/notes.md staged; git -C "$W" add specs/notes.md; c0=$(commits); gate ship 0001
 exits 0 "gate ship: a spec at SHIP is shipped"
 [ -f "$W/specs/done/0001-demo.md" ] && [ ! -e "$W/specs/active/0001-demo.md" ]; report $? "gate ship: the spec moved to specs/done/"
@@ -1448,7 +1468,7 @@ reset; mkspec 0001 "In progress"; mkplan 0001 "selftest, 2026-01-01" "$GREEN" ""
 commit "verify"; put app.txt changed; commit "code after the evidence"; gate ship 0001
 exits 1 "gate ship: refused with a status warning";        has "has a status warning" "… and says so"
 # a spec at SHIP: <spec lines…>; the plan's evidence @BASE, a clean VERIFY round, B-7 in the backlog
-shipfx() { reset; put specs/active/0001-demo.md "$@"; put specs/backlog.md "# Backlog" "" "- **B-7** — later"
+shipfx() { reset; put specs/active/0001-demo.md "$@"; score specs/active/0001-demo.md; put specs/backlog.md "# Backlog" "" "- **B-7** — later"
   mkplan 0001 "selftest, 2026-01-01" "$GREEN" "" "## Triage" "### VERIFY round 1 — selftest, 2026-01-02"; commit "at ship"; }
 shipfx "# Spec 0001 — demo" "" "- Status: In progress" "- Mode: lite" "- Plan: \`specs/plans/0001-plan.md\`" "- Source: T-1" "" \
   "## Intent" "Demo." "" "## Changed behavior" "- [ ] CB-1 — a" "- [ ] CB-2 — b" "" "## Preserved behavior" "- [ ] PB-1 — c" "" \
@@ -1504,6 +1524,44 @@ printf '%s\n' "- [ ] Scorecard filled" >> "$W/specs/active/0001-demo.md"; gate s
 exits 0 "gate ship: uncommitted spec edits are shipped with it"
 has "committed with your uncommitted edits to specs/active/0001-demo.md" "gate ship: … and named"
 grep -q '^- \[x\] Scorecard filled$' "$d"; report $? "gate ship: … ticked as part of the DoD"
+# The Scorecard (spec 0011): refused while a metric is missing or blank, after every other refusal
+# and before anything is written; 0, n/a and free text are filled.
+scfx() { shipfx "# Spec 0001 — demo" "" "- Status: In progress" "" "## Acceptance criteria" "- [ ] AC-1 — ok" "" "## Definition of Done" "- [ ] Docs"; }
+scrow() { sed "s#^| $1 |.*#| $1 | $2 |#" "$W/specs/active/0001-demo.md" > "$TMP/p" && cat "$TMP/p" > "$W/specs/active/0001-demo.md"; }
+scno() { c0=$(commits); before=$(cksum < "$W/specs/active/0001-demo.md"); gate ship 0001; }
+scsame() { [ "$(commits)" -eq "$c0" ] && [ "$(cksum < "$W/specs/active/0001-demo.md")" = "$before" ] && [ -f "$W/specs/active/0001-demo.md" ] && [ ! -e "$W/specs/done/0001-demo.md" ]; report $? "$1"; }
+scfx; put specs/active/0001-demo.md "# Spec 0001 — demo" "" "- Status: In progress" "" "## Acceptance criteria" "- [ ] AC-1 — ok" "" "## Definition of Done" "- [ ] Docs"; scno
+exits 1 "gate ship: refused, Scorecard incomplete — no section"
+has "specs/active/0001-demo.md: Scorecard incomplete — no Scorecard section, Spec revisions, Fix rounds, Review findings: real / noise / deferred, Regressions introduced, Bugs escaped to production (fill it before the ship)" "… naming every metric"
+scsame "… no commit, the spec untouched and not moved"
+scfx; scrow "Fix rounds" ""; scno
+exits 1 "gate ship: refused, Scorecard incomplete — a blank row"; has "Scorecard incomplete — Fix rounds (fill it before the ship)" "… naming the blank metric only"
+scsame "… nothing written"
+scfx; scrow "Regressions introduced" "<!-- later -->"; scno
+exits 1 "gate ship: comment-only value is blank"; has "Scorecard incomplete — Regressions introduced (fill" "… and named"
+scfx; scrow "Spec revisions" "$(printf '\t')"; scno
+exits 1 "gate ship: a tab-only value is blank (plan A-1)"; has "Scorecard incomplete — Spec revisions (fill" "… and named"
+scfx; grep -v '^| Bugs escaped' "$W/specs/active/0001-demo.md" > "$TMP/p" && cat "$TMP/p" > "$W/specs/active/0001-demo.md"; scno
+exits 1 "gate ship: refused, Scorecard incomplete — a deleted row"; has "Scorecard incomplete — Bugs escaped to production (fill" "… naming the deleted metric"
+scfx; scrow "Fix rounds" ""; awk '{ printf "%s\r\n", $0 }' "$W/specs/active/0001-demo.md" > "$TMP/p" && cat "$TMP/p" > "$W/specs/active/0001-demo.md"; scno
+exits 1 "gate ship: refused, Scorecard incomplete — CRLF"; has "Scorecard incomplete — Fix rounds (fill" "… a CRLF spec is read the same"
+scsame "… nothing written"
+scfx; scrow "Spec revisions" "0"; scrow "Fix rounds" "n/a"; scrow "Bugs escaped to production" "not yet in production"
+awk '{ print } /^\| Regressions introduced \|/ { print "| Plan check findings | 2 |" }' "$W/specs/active/0001-demo.md" > "$TMP/p" && cat "$TMP/p" > "$W/specs/active/0001-demo.md"
+gate ship 0001
+exits 0 "gate ship: 0, n/a and free text count as filled; an extra row is allowed"
+ship_doctor; exits 0 "… and doctor --strict is green on that ship"; hasnt "Scorecard incomplete" "… no Scorecard finding"
+# a spec made from TEMPLATE-mini.md, its fields set, at SHIP with the template's blank Scorecard
+reset; sed -e 's/^- Status: .*/- Status: In progress/' -e 's/^- Mode: .*/- Mode: lite/' -e 's/^- Self-critique: .*/- Self-critique: done/' \
+  -e 's#^- Plan: .*#- Plan: `specs/plans/0001-plan.md`#' -e 's/^- Source: .*/- Source: T-1/' "$W/specs/TEMPLATE-mini.md" > "$TMP/p"
+put specs/active/0001-demo.md; cat "$TMP/p" > "$W/specs/active/0001-demo.md"; put specs/backlog.md "# Backlog" "" "- **B-7** — later"
+mkplan 0001 "selftest, 2026-01-01" "$GREEN" "" "## Triage" "### VERIFY round 1 — selftest, 2026-01-02"; commit "at ship, from the mini template"
+scno
+exits 1 "gate ship: a spec built from TEMPLATE-mini.md is refused while its Scorecard is blank"
+has "Scorecard incomplete — Spec revisions, Fix rounds, Review findings: real / noise / deferred, Regressions introduced, Bugs escaped to production (fill" "… naming the five template metrics"
+for mt in "Spec revisions" "Fix rounds" "Review findings: real / noise / deferred" "Regressions introduced" "Bugs escaped to production"; do scrow "$mt" "0"; done
+gate ship 0001
+exits 0 "gate ship: a spec built from TEMPLATE-mini.md ships once its Scorecard is filled"
 # a failed commit (a hook) puts every file and the index back
 shipfx "# Spec 0001 — demo" "" "- Status: In progress" "" "## Acceptance criteria" "- [ ] AC-1 — ok" "" "## Definition of Done" "- [ ] Docs"
 printf '%s\n' '#!/bin/sh' 'exit 1' > "$W/.git/hooks/pre-commit"; chmod +x "$W/.git/hooks/pre-commit"
@@ -1882,7 +1940,9 @@ minifx '- Sensitive area:'; status
 has "→  REVIEW (fresh session" "fix rounds: an empty value is sensitive (fail closed)"
 
 # AC-5, AC-6: a clean VERIFY is named, recorded, and gate ship says how
-sfx; round1 "| L-2 Low | noise | rationale |"; commit "triage"; status
+sfx "" "## Scorecard" "| Metric | Value |" "|---|---|" "| Spec revisions | 0 |" "| Fix rounds | 0 |" \
+  "| Review findings: real / noise / deferred | 0 / 1 / 0 |" "| Regressions introduced | 0 |" "| Bugs escaped to production | n/a |"
+round1 "| L-2 Low | noise | rationale |"; commit "triage"; status
 has "→  VERIFY (QA)" "clean VERIFY: a review round without real findings → VERIFY"
 has "a clean VERIFY too: ./scripts/gate triage 0001 --verify (no --finding" "clean VERIFY: status names the command"
 status --json;     has '"next":"/verify in a fresh session; then record its round — a clean VERIFY too: ./scripts/gate triage 0001 --verify (no --finding' "clean VERIFY: … in --json next too"
