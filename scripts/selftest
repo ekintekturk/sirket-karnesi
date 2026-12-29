@@ -1543,6 +1543,8 @@ scfx; scrow "Spec revisions" "$(printf '\t')"; scno
 exits 1 "gate ship: a tab-only value is blank (plan A-1)"; has "Scorecard incomplete — Spec revisions (fill" "… and named"
 scfx; grep -v '^| Bugs escaped' "$W/specs/active/0001-demo.md" > "$TMP/p" && cat "$TMP/p" > "$W/specs/active/0001-demo.md"; scno
 exits 1 "gate ship: refused, Scorecard incomplete — a deleted row"; has "Scorecard incomplete — Bugs escaped to production (fill" "… naming the deleted metric"
+scfx; scrow "Bugs escaped to production" " |"; scno
+exits 1 "gate ship: an extra empty column is blank (review 0011 round 1, L-1)"; has "Scorecard incomplete — Bugs escaped to production (fill" "… and named"
 scfx; scrow "Fix rounds" ""; awk '{ printf "%s\r\n", $0 }' "$W/specs/active/0001-demo.md" > "$TMP/p" && cat "$TMP/p" > "$W/specs/active/0001-demo.md"; scno
 exits 1 "gate ship: refused, Scorecard incomplete — CRLF"; has "Scorecard incomplete — Fix rounds (fill" "… a CRLF spec is read the same"
 scsame "… nothing written"

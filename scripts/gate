@@ -228,11 +228,11 @@ nc_lines() {
 
 # sc_blank <file>: each Scorecard metric (spec 0011) that is missing or blank, one per line; nothing
 # when the five are filled. The section is the first heading line that starts "## Scorecard", up to
-# the next "## " heading; a row is "| <metric> | <value> |" (no closing pipe: the rest of the line);
-# names match after trimming whitespace; a value is blank when nothing is left once HTML comments
-# and whitespace are removed. A metric with any blank row is blank. No section: the line "no
+# the next "## " heading; a row is "| <metric> | <value> |", the value up to the next pipe (none: the
+# rest of the line); names match after trimming whitespace; a value is blank when nothing is left
+# once HTML comments and whitespace are removed. A metric with any blank row is blank. No section: the line "no
 # Scorecard section", then the five names. An unreadable file or an awk failure exits non-zero:
-# callers read that as incomplete. A copy of scripts/doctor's sc_blank: selftest keeps them the same.
+# callers read that as incomplete. Copied in scripts/gate and scripts/doctor: selftest keeps them the same.
 sc_blank() {
   [ -f "$1" ] && [ -r "$1" ] || return 2
   tr -d '\r' < "$1" | LC_ALL=C awk '
@@ -248,7 +248,8 @@ sc_blank() {
       while ((c = index(val, "<!--")) > 0) {
         e = index(substr(val, c + 4), "-->")
         val = (e ? substr(val, 1, c - 1) substr(val, c + 4 + e + 2) : substr(val, 1, c - 1)) }
-      sub(/\|[[:space:]]*$/, "", val); gsub(/[[:space:]]/, "", val)
+      if ((j = index(val, "|")) > 0) val = substr(val, 1, j - 1)
+      gsub(/[[:space:]]/, "", val)
       for (k = 1; k <= n; k++) if (name == m[k]) { has[k] = 1; if (val == "") blank[k] = 1 } }
     END { if (!seen) print "no Scorecard section"
           for (k = 1; k <= n; k++) if (!has[k] || blank[k]) print m[k] }'
