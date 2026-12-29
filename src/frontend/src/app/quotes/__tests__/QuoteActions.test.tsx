@@ -145,11 +145,12 @@ describe('Quote actions (spec 0006)', () => {
 });
 
 describe('History on the quote (spec 0012, AC-2, AC-7)', () => {
-  it('shows the history to the Owner and Sales, not to Finance', async () => {
+  it('shows the history to the Owner and Sales, not to Finance or the Viewer', async () => {
     for (const [role, shown] of [
       ['Owner', true],
       ['Sales', true],
       ['Finance', false],
+      ['Viewer', false],
     ] as const) {
       show(withState('Sent'), role);
       await screen.findByText('GÖNDERİLDİ');
