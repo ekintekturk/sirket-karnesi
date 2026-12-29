@@ -129,7 +129,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   followed by an `AC-`/`CB-`/`PB-` id, only punctuation or emphasis between, is a criterion; its
   first box decides; a box in backticks still counts): an unchecked criterion without
   `→ moved to B-<n> | spec <NNNN>` (target existing), or any move in a sensitive-area spec, is a
-  gate (tick a proven criterion `[x]`); a spec target must be open (`specs/active/`). A
+  gate (tick a proven criterion `[x]`); a spec target must be open (`specs/active/`). A new ship
+  whose Scorecard is missing or has a blank metric (spec 0011, the rules of `gate ship`) is a
+  gate too, naming each metric. A
   `Self-critique: pending` warns on a Draft — expected until the self-critique is approved — and
   is a gate past approval. Open questions (spec 0018): a `[NEEDS CLARIFICATION: …]` marker in a
   spec in `specs/active/` (not in an HTML comment, a fenced block or backticks; the opening token
@@ -252,8 +254,12 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
     spec to `specs/done/` and points the plan's `Spec:` line there. A struck id without a target,
     a move doctor would fail (a target that is not a `B-<n>` in the backlog or another spec in
     `specs/active/`; any move in a sensitive-area spec), or a plan whose `Spec:` line does not
-    name the spec, refuses. The scorecard, the pull or merge request (no host:
-    `./scripts/ci --base <default branch>` green), the merge and the tag stay with you.
+    name the spec, refuses. Last, before anything is written (spec 0011): the spec's Scorecard —
+    the first heading starting `## Scorecard` — must hold the five template metrics, each with a
+    value (any text, `0` and `n/a` included; empty, whitespace or an HTML comment alone is blank;
+    extra rows are allowed), else it refuses naming each missing or blank metric. Filling the
+    Scorecard, the pull or merge request (no host: `./scripts/ci --base <default branch>`
+    green), the merge and the tag stay with you.
 - **`--auto` (spec 0019):** `approve-plan NNNN --auto` and `triage NNNN --review|--verify|--plan
   --auto` record the Approvals rule's decision under the name `auto` (`Approved by / on: auto,
   <date>`, `### … round <n> — auto, <date>`). `triage --plan` writes an independent plan check

@@ -40,3 +40,12 @@ from observation (run it, screenshot it), not from assumption. -->
 - [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
 - [ ] Criterion ↔ evidence table complete for CB-* **and** PB-* (UI: before/after screenshots, agent-captured, judged at SHIP)
 - [ ] Spec moved to `specs/done/` (immutable there)
+
+## Scorecard (fill at ship — honest numbers make the process improvable)
+| Metric | Value |
+|---|---|
+| Spec revisions | |
+| Fix rounds | |
+| Review findings: real / noise / deferred | |
+| Regressions introduced | |
+| Bugs escaped to production | |

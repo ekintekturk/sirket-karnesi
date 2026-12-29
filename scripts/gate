@@ -226,6 +226,35 @@ nc_lines() {
       if (index(out, "[NEEDS CLARIFICATION:")) print NR }'
 }
 
+# sc_blank <file>: each Scorecard metric (spec 0011) that is missing or blank, one per line; nothing
+# when the five are filled. The section is the first heading line that starts "## Scorecard", up to
+# the next "## " heading; a row is "| <metric> | <value> |", the value up to the next pipe (none: the
+# rest of the line); names match after trimming whitespace; a value is blank when nothing is left
+# once HTML comments and whitespace are removed. A metric with any blank row is blank. No section: the line "no
+# Scorecard section", then the five names. An unreadable file or an awk failure exits non-zero:
+# callers read that as incomplete. Copied in scripts/gate and scripts/doctor: selftest keeps them the same.
+sc_blank() {
+  [ -f "$1" ] && [ -r "$1" ] || return 2
+  tr -d '\r' < "$1" | LC_ALL=C awk '
+    BEGIN { n = split("Spec revisions|Fix rounds|Review findings: real / noise / deferred|Regressions introduced|Bugs escaped to production", m, "|") }
+    index($0, "## ") == 1 {
+      if (insec) { insec = 0; over = 1 } else if (!over && index($0, "## Scorecard") == 1) { insec = 1; seen = 1 }
+      next }
+    insec && /^[[:space:]]*\|/ {
+      row = $0; sub(/^[[:space:]]*\|/, "", row)
+      if (!(i = index(row, "|"))) next
+      name = substr(row, 1, i - 1); val = substr(row, i + 1)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+      while ((c = index(val, "<!--")) > 0) {
+        e = index(substr(val, c + 4), "-->")
+        val = (e ? substr(val, 1, c - 1) substr(val, c + 4 + e + 2) : substr(val, 1, c - 1)) }
+      if ((j = index(val, "|")) > 0) val = substr(val, 1, j - 1)
+      gsub(/[[:space:]]/, "", val)
+      for (k = 1; k <= n; k++) if (name == m[k]) { has[k] = 1; if (val == "") blank[k] = 1 } }
+    END { if (!seen) print "no Scorecard section"
+          for (k = 1; k <= n; k++) if (!has[k] || blank[k]) print m[k] }'
+}
+
 # --- the Approvals rule (spec 0019). approvals, sensitive, sev, plancheck, clean_in and region are
 # copied in scripts/status (approvals also in scripts/doctor): selftest keeps the copies the same text.
 # approvals: the rule in AGENTS.md — the first line, outside comments, that starts with
@@ -531,6 +560,9 @@ OPEN
       { print }
       END { if (!done) exit 3 }' < "$plan" > "$T/plan" \
       || refuse "$planrel: no '- Spec:' line names $specrel — fix it by hand first"
+    # The Scorecard is filled (spec 0011): after every other refusal, before anything is written.
+    sc=$(sc_blank "$spec") || refuse "$specrel: Scorecard could not be read — fill it before the ship"
+    [ -z "$sc" ] || refuse "$specrel: Scorecard incomplete — $(printf '%s\n' "$sc" | awk 'NR > 1 { printf ", " } { printf "%s", $0 }') (fill it before the ship)"
     had_edits "$specrel" "$planrel"; snapshot "$specrel" "$donerel" "$planrel"
     put_file spec "$specrel"; put_file plan "$planrel"
     git -C "$ROOT" mv -- "$specrel" "$donerel" || fail "git mv failed"
